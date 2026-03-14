@@ -36,12 +36,12 @@ const STEPS = [
 ]
 
 const TOUCHPOINTS = [
-  { id: 't1', label: 'WhatsApp',       icon: '💬', color: '#25D366' },
-  { id: 't2', label: 'E-mail',         icon: '📧', color: '#0ea5e9' },
-  { id: 't3', label: 'Portal Web',     icon: '🌐', color: '#8b5cf6' },
-  { id: 't4', label: 'DocuSign',       icon: '✍️',  color: '#f59e0b' },
-  { id: 't5', label: 'Reunião Online', icon: '📹', color: '#ef4444' },
-  { id: 't6', label: 'E-mail',         icon: '📧', color: '#0ea5e9' },
+  { id: 't1', label: 'WhatsApp',       iconName: 'MessageCircle', color: '#25D366' },
+  { id: 't2', label: 'E-mail',         iconName: 'Mail',          color: '#0ea5e9' },
+  { id: 't3', label: 'Portal Web',     iconName: 'Globe',         color: '#8b5cf6' },
+  { id: 't4', label: 'DocuSign',       iconName: 'PenLine',       color: '#f59e0b' },
+  { id: 't5', label: 'Reunião Online', iconName: 'Video',         color: '#ef4444' },
+  { id: 't6', label: 'E-mail',         iconName: 'Mail',          color: '#0ea5e9' },
 ]
 
 const EMOTIONS = [
@@ -91,7 +91,7 @@ export const initialNodes: Node[] = [
     id: tp.id,
     type: 'touchpoint',
     position: { x: STEP_X_START + 30 + i * STEP_X_GAP, y: NODE_TP_Y },
-    data: { label: tp.label, icon: tp.icon, color: tp.color },
+    data: { label: tp.label, iconName: tp.iconName, color: tp.color },
     zIndex: 1,
   })),
 
