@@ -1,0 +1,213 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  background-color: #f1f5f9;
+  color: #0f172a;
+  overflow: hidden;
+}
+
+/* ─── React Flow base ─────────────────────────────────────── */
+.react-flow__node {
+  font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+.react-flow__node-lane {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+/* ─── Edges ──────────────────────────────────────────────── */
+.react-flow__edge-path {
+  stroke: #94a3b8;
+  stroke-width: 1.5;
+  transition: stroke 0.15s;
+}
+
+.react-flow__edge:hover .react-flow__edge-path {
+  stroke: #5B6EF5;
+  stroke-width: 2;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: #5B6EF5;
+  stroke-width: 2;
+}
+
+.react-flow__edge.animated path {
+  stroke: #5B6EF5;
+}
+
+/* ─── Handles — slightly visible always, bright on hover ─── */
+.react-flow__handle {
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  border: 2px solid #5B6EF5;
+  border-radius: 50%;
+  opacity: 0.25;
+  transition: opacity 0.12s, transform 0.12s, background 0.12s, box-shadow 0.12s;
+  z-index: 10;
+  cursor: crosshair;
+}
+
+/* More visible on node hover / selection */
+.react-flow__node:hover .react-flow__handle,
+.react-flow__node.selected .react-flow__handle {
+  opacity: 0.8;
+}
+
+/* Handle hover — grow + fill */
+.react-flow__handle:hover {
+  opacity: 1 !important;
+  transform: scale(1.5);
+  background: #5B6EF5;
+  box-shadow: 0 0 0 4px rgba(91,110,245,0.2);
+}
+
+/* Valid connection target */
+.react-flow__handle.valid,
+.react-flow__handle.connecting {
+  background: #10b981 !important;
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 5px rgba(16,185,129,0.25) !important;
+  transform: scale(1.6) !important;
+  opacity: 1 !important;
+}
+
+/* ─── Connection line (drag preview) ─────────────────────── */
+.react-flow__connection-path {
+  stroke: #5B6EF5 !important;
+  stroke-width: 2 !important;
+  stroke-dasharray: 5 3 !important;
+}
+
+/* ─── Animated edge keyframe ─────────────────────────────── */
+@keyframes edgedash {
+  to { stroke-dashoffset: -10; }
+}
+
+/* ─── Spin (save indicator) ──────────────────────────────── */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ─── Markdown preview ───────────────────────────────────── */
+.md-preview {
+  font-size: 13px;
+  color: #334155;
+  line-height: 1.7;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  min-height: 80px;
+}
+.md-preview h1 { font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 8px; }
+.md-preview h2 { font-size: 15px; font-weight: 700; color: #0f172a; margin: 12px 0 6px; }
+.md-preview h3 { font-size: 13px; font-weight: 700; color: #334155; margin: 10px 0 4px; }
+.md-preview p  { margin: 0 0 8px; }
+.md-preview ul, .md-preview ol { padding-left: 18px; margin: 0 0 8px; }
+.md-preview li { margin-bottom: 2px; }
+.md-preview strong { font-weight: 700; color: #0f172a; }
+.md-preview em    { font-style: italic; color: #475569; }
+.md-preview code  { background: #e9edf3; padding: 1px 5px; border-radius: 4px; font-size: 12px; font-family: 'SF Mono', 'Fira Code', Consolas, monospace; color: #5B6EF5; }
+.md-preview blockquote { border-left: 3px solid #5B6EF5; padding-left: 10px; color: #64748b; margin: 8px 0; }
+.md-preview hr { border: none; border-top: 1px solid #e2e8f0; margin: 12px 0; }
+.md-preview a  { color: #5B6EF5; text-decoration: underline; }
+
+/* ─── MiniMap ────────────────────────────────────────────── */
+.react-flow__minimap {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08) !important;
+}
+
+.react-flow__minimap-mask {
+  fill: rgba(91,110,245,0.08) !important;
+}
+
+.react-flow__minimap-node {
+  fill: #e2e8f0 !important;
+  stroke: none !important;
+}
+
+/* ─── Controls ───────────────────────────────────────────── */
+.react-flow__controls {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08) !important;
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  color: #64748b !important;
+  fill: #64748b !important;
+  width: 28px !important;
+  height: 28px !important;
+}
+
+.react-flow__controls-button:hover {
+  background: #f8fafc !important;
+  fill: #0f172a !important;
+}
+
+.react-flow__controls-button:last-child {
+  border-bottom: none !important;
+}
+
+/* ─── Selection box ──────────────────────────────────────── */
+.react-flow__selection {
+  background: rgba(91, 110, 245, 0.05);
+  border: 1px solid rgba(91, 110, 245, 0.4);
+  border-radius: 4px;
+}
+
+/* ─── NodeResizer ────────────────────────────────────────── */
+.react-flow__resize-control.handle {
+  width: 8px !important;
+  height: 8px !important;
+  background: #ffffff !important;
+  border: 2px solid #5B6EF5 !important;
+  border-radius: 2px !important;
+}
+
+.react-flow__resize-control.line {
+  border-color: #5B6EF5 !important;
+  border-width: 1px !important;
+  opacity: 0.5 !important;
+}
+
+/* ─── Minimap transition ─────────────────────────────────── */
+.minimap-enter {
+  opacity: 0;
+  transform: scale(0.9) translateY(8px);
+}
+
+.minimap-visible {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+}
+
+.minimap-exit {
+  opacity: 0;
+  transform: scale(0.9) translateY(8px);
+  transition: opacity 0.15s ease-in, transform 0.15s ease-in;
+}
