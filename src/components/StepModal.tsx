@@ -21,6 +21,7 @@ type StepData = {
   attachments?: string[]
   checklist?: ChecklistItem[]
   comments?: Comment[]
+  status?: 'doing' | 'done' | 'blocked'
 }
 
 type StepModalProps = {
@@ -42,6 +43,7 @@ export function StepModal({ nodeId, data, onClose }: StepModalProps) {
   const [attachments, setAttachments] = useState<string[]>(data.attachments ?? [])
   const [checklist, setChecklist]   = useState<ChecklistItem[]>(data.checklist ?? [])
   const [comments, setComments]     = useState<Comment[]>(data.comments ?? [])
+  const [status, setStatus]         = useState<'doing' | 'done' | 'blocked' | undefined>(data.status)
 
   const [descMode, setDescMode]     = useState<'preview' | 'edit'>('preview')
   const [showIconPicker, setShowIconPicker] = useState(false)
@@ -70,6 +72,7 @@ export function StepModal({ nodeId, data, onClose }: StepModalProps) {
   useEffect(() => { sync({ attachments }) },  [attachments])
   useEffect(() => { sync({ checklist }) },    [checklist])
   useEffect(() => { sync({ comments }) },     [comments])
+  useEffect(() => { sync({ status }) },       [status])
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -258,6 +261,52 @@ export function StepModal({ nodeId, data, onClose }: StepModalProps) {
 
         {/* ── Scrollable body ─────────────────────────────────── */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '4px 24px 28px' }}>
+
+          {/* ── Status ──────────────────────────────────────── */}
+          <SectionHeader label="Status" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' }}>
+            {(
+              [
+                { value: 'doing',   label: 'Em andamento', color: '#5B6EF5', activeBg: 'rgba(91,110,245,0.1)'  },
+                { value: 'done',    label: 'Concluído',    color: '#10b981', activeBg: 'rgba(16,185,129,0.1)'  },
+                { value: 'blocked', label: 'Bloqueado',    color: '#ef4444', activeBg: 'rgba(239,68,68,0.08)'  },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => setStatus(opt.value)}
+                style={{
+                  fontSize: '10px', fontWeight: 600,
+                  borderRadius: '20px', padding: '3px 10px',
+                  cursor: 'pointer',
+                  border: `1.5px solid ${opt.color}`,
+                  color: opt.color,
+                  background: status === opt.value ? opt.activeBg : 'transparent',
+                  transition: 'background 0.12s',
+                  fontFamily: 'inherit',
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+            {status && (
+              <button
+                onClick={() => setStatus(undefined)}
+                style={{
+                  fontSize: '10px', fontWeight: 600,
+                  borderRadius: '20px', padding: '3px 10px',
+                  cursor: 'pointer',
+                  border: '1.5px solid #cbd5e1',
+                  color: '#64748b',
+                  background: 'transparent',
+                  transition: 'background 0.12s',
+                  fontFamily: 'inherit',
+                }}
+              >
+                Limpar
+              </button>
+            )}
+          </div>
 
           {/* ── Description ─────────────────────────────────── */}
           <SectionHeader

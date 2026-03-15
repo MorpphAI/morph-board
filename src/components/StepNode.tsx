@@ -8,10 +8,17 @@ type StepData = {
   description: string
   icon: string
   attachments?: string[]
+  status?: 'doing' | 'done' | 'blocked'
 }
 
+const STATUS_CONFIG = {
+  doing:   { dot: '#5B6EF5', label: 'Em andamento', bg: 'rgba(91,110,245,0.06)' },
+  done:    { dot: '#10b981', label: 'Concluído',    bg: 'rgba(16,185,129,0.06)' },
+  blocked: { dot: '#ef4444', label: 'Bloqueado',    bg: 'rgba(239,68,68,0.06)'  },
+} as const
+
 export function StepNode({ id, data, selected, isConnectable }: NodeProps) {
-  const { title, description, icon = 'Flag' } = data as StepData
+  const { title, description, icon = 'Flag', status } = data as StepData
   const [modalOpen, setModalOpen] = useState(false)
   const Icon = getIcon(icon)
 
@@ -65,6 +72,34 @@ export function StepNode({ id, data, selected, isConnectable }: NodeProps) {
             </p>
           </div>
         </div>
+
+        {/* Status badge */}
+        {status && (() => {
+          const cfg = STATUS_CONFIG[status]
+          return (
+            <div style={{
+              borderTop: '1px solid #f1f5f9',
+              marginTop: 8,
+              paddingTop: 6,
+            }}>
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: 5,
+                background: cfg.bg, borderRadius: 6, padding: '2px 6px',
+                width: 'fit-content',
+              }}>
+                <div style={{
+                  width: 6, height: 6, borderRadius: '50%',
+                  background: cfg.dot, flexShrink: 0,
+                }} />
+                <span style={{
+                  fontSize: 10, fontWeight: 600, color: cfg.dot, lineHeight: 1.4,
+                }}>
+                  {cfg.label}
+                </span>
+              </div>
+            </div>
+          )
+        })()}
 
         {/* Attachments badge */}
         {(data as StepData).attachments?.length ? (
