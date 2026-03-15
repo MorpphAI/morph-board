@@ -18,16 +18,15 @@ import {
   type Connection,
   type Edge,
   type Node,
-  type FinalConnectionState,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { toPng } from 'html-to-image'
 
 import {
-  Link2, ChevronDown, Map, CheckCircle2, Loader2, AlertCircle,
+  Link2, Share2, Settings, ChevronDown, Map, CheckCircle2, Loader2, AlertCircle,
   Pencil, Plus, Trash2, LayoutTemplate, X, Check, LayoutGrid,
   Copy, Scissors, CopyPlus, StickyNote, Footprints, FileJson, Image,
-  Square, Circle, Diamond, Hexagon, Type, ArrowRight, Rows3, Smile, Keyboard,
+  Square, Circle, Diamond, Hexagon, Type, ArrowRight, Rows3, Smile,
 } from 'lucide-react'
 
 import { StepNode }       from './components/StepNode'
@@ -229,12 +228,13 @@ function QuickConnectMenu({
 
 // ─── Flow Canvas ──────────────────────────────────────────────────────────────
 function FlowCanvas({
-  boardId, initialBoardNodes, initialBoardEdges, onSaveStatus,
+  boardId, initialBoardNodes, initialBoardEdges, onSaveStatus, onRegisterExport,
 }: {
   boardId: string
   initialBoardNodes: Node[]
   initialBoardEdges: Edge[]
   onSaveStatus: (s: SaveStatus) => void
+  onRegisterExport: (json: () => void, png: () => void) => void
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialBoardNodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialBoardEdges)
@@ -246,11 +246,13 @@ function FlowCanvas({
 
   const { screenToFlowPosition, fitView } = useReactFlow()
 
-  const saveTimer         = useRef<ReturnType<typeof setTimeout>>()
-  const isFirstRender     = useRef(true)
-  const clipboard         = useRef<Node[]>([])
-  const connectingNodeRef = useRef<Node | null>(null)
-  const flowWrapperRef    = useRef<HTMLDivElement>(null)
+  const saveTimer              = useRef<ReturnType<typeof setTimeout>>()
+  const isFirstRender          = useRef(true)
+  const clipboard              = useRef<Node[]>([])
+  const connectingNodeRef      = useRef<Node | null>(null)
+  const connectedSuccessRef    = useRef(false)
+  const flowWrapperRef         = useRef<HTMLDivElement>(null)
+  const mousePosRef            = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
 
   const { undo, redo } = useUndoRedo(nodes, edges, setNodes as never, setEdges as never, isFirstRender)
 
@@ -398,21 +400,24 @@ function FlowCanvas({
   )
 
   const onConnect = useCallback(
-    (connection: Connection) =>
+    (connection: Connection) => {
+      connectedSuccessRef.current = true
       setEdges((eds) =>
         addEdge({
           ...connection, type: 'editable',
           markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: '#5B6EF5' },
           data: { edgeType: 'smoothstep', lineStyle: 'solid', color: '#5B6EF5', strokeWidth: 1.5 },
         }, eds)
-      ),
+      )
+    },
     [setEdges]
   )
 
-  // ── Add node ──────────────────────────────────────────────────────────────
+  // ── Add node (screenPos optional — defaults to last mouse position) ────────
   const addNode = useCallback(
-    (type: string, variant?: string) => {
-      const position = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
+    (type: string, variant?: string, screenPos?: { x: number; y: number }) => {
+      const pos      = screenPos ?? mousePosRef.current
+      const position = screenToFlowPosition(pos)
       const style    = buildNodeStyle(type)
       const isLane   = type === 'lane'
       const newNode: Node = {
@@ -470,8 +475,8 @@ function FlowCanvas({
           setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...pasted])
         },
       }] : []),
-      { type: 'action', label: 'Adicionar Etapa', icon: <Footprints size={13} />, onClick: () => addNode('step') },
-      { type: 'action', label: 'Adicionar Post-it', icon: <StickyNote size={13} />, onClick: () => addNode('sticky') },
+      { type: 'action', label: 'Adicionar Etapa', icon: <Footprints size={13} />, onClick: () => addNode('step', undefined, { x: e.clientX, y: e.clientY }) },
+      { type: 'action', label: 'Adicionar Post-it', icon: <StickyNote size={13} />, onClick: () => addNode('sticky', undefined, { x: e.clientX, y: e.clientY }) },
       { type: 'separator' },
       { type: 'action', label: 'Auto-organizar', icon: <LayoutGrid size={13} />, shortcut: 'Ctrl+Shift+A', onClick: handleAutoAlign },
       { type: 'action', label: 'Selecionar tudo', shortcut: 'Ctrl+A', onClick: () => setNodes((nds) => nds.map((n) => n.type === 'lane' ? n : { ...n, selected: true })) },
@@ -481,17 +486,21 @@ function FlowCanvas({
 
   // ── Quick connect (drag edge to empty space) ──────────────────────────────
   const onConnectStart = useCallback((_: React.MouseEvent | React.TouchEvent, { nodeId }: { nodeId: string | null }) => {
+    connectedSuccessRef.current = false
     if (nodeId) connectingNodeRef.current = nodes.find((n) => n.id === nodeId) ?? null
   }, [nodes])
 
-  const onConnectEnd = useCallback((event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
-    if (!state.isValid && connectingNodeRef.current) {
+  const onConnectEnd = useCallback((event: MouseEvent | TouchEvent) => {
+    // Only show quick-connect if no valid connection was made
+    if (!connectedSuccessRef.current && connectingNodeRef.current) {
       const { clientX, clientY } = 'touches' in event
         ? (event as TouchEvent).changedTouches[0]
         : event as MouseEvent
-      setQuickConnect({ x: clientX, y: clientY, sourceNode: connectingNodeRef.current })
+      // Small delay so React Flow finishes its own cleanup first
+      setTimeout(() => setQuickConnect({ x: clientX, y: clientY, sourceNode: connectingNodeRef.current! }), 10)
     }
     connectingNodeRef.current = null
+    connectedSuccessRef.current = false
   }, [])
 
   const handleQuickConnectSelect = useCallback((type: string, variant?: string, clone = false) => {
@@ -518,7 +527,7 @@ function FlowCanvas({
     setQuickConnect(null)
   }, [quickConnect, screenToFlowPosition, setNodes, setEdges])
 
-  // ── Export ────────────────────────────────────────────────────────────────
+  // ── Export ───────────────────────────────────────────────────────────────
   const exportAsJson = useCallback(() => {
     const data = JSON.stringify({ nodes, edges }, null, 2)
     const blob = new Blob([data], { type: 'application/json' })
@@ -538,8 +547,15 @@ function FlowCanvas({
     } finally { setExporting(false) }
   }, [])
 
+  // Register export fns with parent
+  useEffect(() => { onRegisterExport(exportAsJson, exportAsPng) }, [exportAsJson, exportAsPng])
+
   return (
-    <div ref={flowWrapperRef} style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+    <div
+      ref={flowWrapperRef}
+      style={{ flex: 1, position: 'relative', overflow: 'hidden' }}
+      onMouseMove={(e) => { mousePosRef.current = { x: e.clientX, y: e.clientY } }}
+    >
       <ReactFlow
         nodes={nodes} edges={edges}
         onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
@@ -921,73 +937,179 @@ function BoardDropdown({
   )
 }
 
-// ─── Shortcuts Tooltip ────────────────────────────────────────────────────────
-const SHORTCUTS = [
-  { key: 'Ctrl+Z',       label: 'Desfazer' },
-  { key: 'Ctrl+Y',       label: 'Refazer' },
-  { key: 'Ctrl+A',       label: 'Selecionar tudo' },
-  { key: 'Ctrl+C',       label: 'Copiar' },
-  { key: 'Ctrl+X',       label: 'Recortar' },
-  { key: 'Ctrl+V',       label: 'Colar' },
-  { key: 'Ctrl+D',       label: 'Duplicar seleção' },
-  { key: 'Ctrl+Shift+A', label: 'Auto-organizar' },
-  { key: 'Delete',       label: 'Excluir seleção' },
-  { key: 'Scroll',       label: 'Pan / Zoom' },
-]
-
-function ShortcutsTooltip() {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
+// ─── Board Settings Modal ─────────────────────────────────────────────────────
+function BoardSettingsModal({
+  boardName, onRename, onClose,
+}: {
+  boardName: string
+  onRename: (name: string) => void
+  onClose: () => void
+}) {
+  const [name, setName]         = useState(boardName)
+  const [desc, setDesc]         = useState('')
+  const [access, setAccess]     = useState<'private' | 'team' | 'public'>('private')
 
   useEffect(() => {
-    if (!open) return
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as globalThis.Node)) setOpen(false) }
-    document.addEventListener('mousedown', h)
-    return () => document.removeEventListener('mousedown', h)
-  }, [open])
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [onClose])
+
+  const save = () => {
+    if (name.trim()) onRename(name.trim())
+    onClose()
+  }
+
+  const accessOptions: { value: 'private' | 'team' | 'public'; label: string; desc: string }[] = [
+    { value: 'private', label: 'Privado', desc: 'Só você tem acesso' },
+    { value: 'team',    label: 'Time',    desc: 'Todos no workspace' },
+    { value: 'public',  label: 'Público', desc: 'Qualquer pessoa com o link' },
+  ]
 
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button
-        onClick={() => setOpen((v) => !v)}
-        title="Atalhos de teclado"
-        aria-label="Atalhos de teclado"
-        style={{
-          display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px',
-          background: 'none', border: '1px solid #e2e8f0', borderRadius: '8px',
-          cursor: 'pointer', fontSize: '12px', fontWeight: 500, color: '#334155',
-          transition: 'background 0.12s, border-color 0.12s',
-        }}
-        onMouseEnter={(e) => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.borderColor = '#cbd5e1' }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.borderColor = '#e2e8f0' }}
-      >
-        <Keyboard size={12} color="#64748b" />
-        Atalhos
-      </button>
+    <div
+      style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}
+      onClick={onClose}
+    >
+      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '460px', background: '#fff', borderRadius: '18px', padding: '28px', boxShadow: '0 24px 80px rgba(0,0,0,0.18)', fontFamily: "'DM Sans', sans-serif" }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '22px' }}>
+          <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', margin: 0 }}>Configurações do quadro</h2>
+          <button onClick={onClose} style={{ width: '30px', height: '30px', border: '1px solid #e2e8f0', borderRadius: '8px', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#fee2e2'; e.currentTarget.style.color = '#ef4444' }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#94a3b8' }}>
+            <X size={14} />
+          </button>
+        </div>
 
-      {open && (
-        <div style={{
-          position: 'absolute', top: '38px', right: 0, zIndex: 1000,
-          width: '220px', background: '#ffffff', border: '1px solid #e2e8f0',
-          borderRadius: '12px', padding: '10px 12px',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-          fontFamily: "'DM Sans', sans-serif",
-        }}>
-          <p style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.08em', textTransform: 'uppercase', margin: '0 0 8px' }}>
-            Atalhos de teclado
-          </p>
-          {SHORTCUTS.map(({ key, label }) => (
-            <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 0' }}>
-              <span style={{ fontSize: '12px', color: '#475569' }}>{label}</span>
-              <kbd style={{
-                fontSize: '10px', fontWeight: 600, color: '#334155',
-                background: '#f1f5f9', border: '1px solid #e2e8f0',
-                borderRadius: '4px', padding: '2px 6px', fontFamily: 'inherit',
-              }}>{key}</kbd>
-            </div>
+        {/* Name */}
+        <label style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: '5px' }}>
+          Nome do quadro
+        </label>
+        <input
+          value={name} onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') save() }}
+          aria-label="Nome do quadro"
+          style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: '9px', outline: 'none', fontSize: '14px', color: '#0f172a', fontFamily: 'inherit', background: '#fafafa', boxSizing: 'border-box', marginBottom: '16px' }}
+          onFocus={(e) => (e.target.style.borderColor = '#5B6EF5')}
+          onBlur={(e) => (e.target.style.borderColor = '#e2e8f0')}
+        />
+
+        {/* Description */}
+        <label style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: '5px' }}>
+          Descrição <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(opcional)</span>
+        </label>
+        <textarea
+          value={desc} onChange={(e) => setDesc(e.target.value)}
+          placeholder="Ex: Jornada de onboarding para novos clientes contábeis"
+          aria-label="Descrição do quadro"
+          rows={2}
+          style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: '9px', outline: 'none', fontSize: '13px', color: '#0f172a', fontFamily: 'inherit', background: '#fafafa', boxSizing: 'border-box', resize: 'none', marginBottom: '16px' }}
+          onFocus={(e) => (e.target.style.borderColor = '#5B6EF5')}
+          onBlur={(e) => (e.target.style.borderColor = '#e2e8f0')}
+        />
+
+        {/* Access */}
+        <label style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: '8px' }}>
+          Acesso
+        </label>
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '22px' }}>
+          {accessOptions.map((opt) => (
+            <button key={opt.value} onClick={() => setAccess(opt.value)} style={{
+              flex: 1, padding: '8px 10px', borderRadius: '9px', cursor: 'pointer', textAlign: 'left',
+              border: `1.5px solid ${access === opt.value ? '#5B6EF5' : '#e2e8f0'}`,
+              background: access === opt.value ? 'rgba(91,110,245,0.06)' : '#fafafa',
+              transition: 'border-color 0.12s, background 0.12s',
+            }}>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: access === opt.value ? '#5B6EF5' : '#334155', marginBottom: '2px' }}>{opt.label}</div>
+              <div style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1.3 }}>{opt.desc}</div>
+            </button>
           ))}
         </div>
-      )}
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <button onClick={onClose} style={{ padding: '8px 16px', border: '1px solid #e2e8f0', borderRadius: '8px', background: 'transparent', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: '#475569' }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = '#f1f5f9')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
+            Cancelar
+          </button>
+          <button onClick={save} style={{ padding: '8px 18px', border: 'none', borderRadius: '8px', background: '#5B6EF5', color: 'white', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = '#4356E8')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = '#5B6EF5')}>
+            Salvar
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── Share Dropdown ────────────────────────────────────────────────────────────
+function ShareDropdown({ onClose, onExportJson, onExportPng }: {
+  onClose: () => void
+  onExportJson: () => void
+  onExportPng: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as globalThis.Node)) onClose() }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
+  }, [onClose])
+
+  const copyLink = () => {
+    navigator.clipboard.writeText(window.location.href).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) }).catch(() => {})
+  }
+
+  const itemStyle: React.CSSProperties = {
+    width: '100%', display: 'flex', alignItems: 'center', gap: '10px',
+    padding: '8px 10px', borderRadius: '8px', border: 'none',
+    background: 'transparent', cursor: 'pointer', textAlign: 'left', fontSize: '13px', color: '#334155',
+  }
+
+  return (
+    <div ref={ref} style={{
+      position: 'absolute', top: '42px', right: 0, zIndex: 1000,
+      width: '220px', background: '#fff', border: '1px solid #e2e8f0',
+      borderRadius: '12px', padding: '6px',
+      boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+      fontFamily: "'DM Sans', sans-serif",
+    }}>
+      <p style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.08em', textTransform: 'uppercase', margin: '4px 10px 6px', padding: 0 }}>Exportar</p>
+      <button style={itemStyle}
+        onClick={() => { onExportPng(); onClose() }}
+        onMouseEnter={(e) => (e.currentTarget.style.background = '#f1f5f9')}
+        onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
+        <Image size={14} color="#64748b" />
+        <div>
+          <div style={{ fontWeight: 600, fontSize: '12px' }}>Imagem PNG</div>
+          <div style={{ fontSize: '10px', color: '#94a3b8' }}>Captura do canvas atual</div>
+        </div>
+      </button>
+      <button style={itemStyle}
+        onClick={() => { onExportJson(); onClose() }}
+        onMouseEnter={(e) => (e.currentTarget.style.background = '#f1f5f9')}
+        onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
+        <FileJson size={14} color="#64748b" />
+        <div>
+          <div style={{ fontWeight: 600, fontSize: '12px' }}>Arquivo JSON</div>
+          <div style={{ fontSize: '10px', color: '#94a3b8' }}>Dados brutos do board</div>
+        </div>
+      </button>
+
+      <div style={{ height: '1px', background: '#e2e8f0', margin: '4px 0' }} />
+      <p style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.08em', textTransform: 'uppercase', margin: '4px 10px 6px', padding: 0 }}>Compartilhar</p>
+      <button style={itemStyle}
+        onClick={copyLink}
+        onMouseEnter={(e) => (e.currentTarget.style.background = '#f1f5f9')}
+        onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
+        {copied ? <Check size={14} color="#10b981" /> : <Link2 size={14} color="#64748b" />}
+        <div>
+          <div style={{ fontWeight: 600, fontSize: '12px', color: copied ? '#10b981' : '#334155' }}>{copied ? 'Link copiado!' : 'Copiar link'}</div>
+          <div style={{ fontSize: '10px', color: '#94a3b8' }}>Compartilhar via URL</div>
+        </div>
+      </button>
     </div>
   )
 }
@@ -996,6 +1118,7 @@ function ShortcutsTooltip() {
 function Header({
   boardName, saveStatus, onRename,
   boards, currentBoardId, onSwitchBoard, onNewBoard, onDeleteBoard, onRenameBoard,
+  onExportJson, onExportPng,
 }: {
   boardName: string; saveStatus: SaveStatus; onRename: (name: string) => void
   boards: Board[]; currentBoardId: string
@@ -1003,10 +1126,14 @@ function Header({
   onNewBoard: () => void
   onDeleteBoard: (id: string) => void
   onRenameBoard: (id: string, name: string) => void
+  onExportJson: () => void
+  onExportPng: () => void
 }) {
-  const [editing, setEditing]         = useState(false)
-  const [draft, setDraft]             = useState(boardName)
+  const [editing, setEditing]           = useState(false)
+  const [draft, setDraft]               = useState(boardName)
   const [showDropdown, setShowDropdown] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [showShare, setShowShare]       = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { setDraft(boardName) }, [boardName])
@@ -1072,27 +1199,57 @@ function Header({
         <SaveBadge status={saveStatus} />
       </div>
 
-      {/* Right side: shortcuts help + copy link */}
+      {/* Right side: settings + share */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <ShortcutsTooltip />
-
         <button
-          title="Copiar link do board"
-          onClick={() => {
-            navigator.clipboard.writeText(window.location.href).catch(() => {})
-          }}
+          onClick={() => setShowSettings(true)}
+          title="Configurações do quadro"
           style={{
-            display: 'flex', alignItems: 'center', gap: '5px', padding: '6px 14px',
-            background: '#5B6EF5', border: 'none', borderRadius: '8px',
-            color: 'white', fontSize: '12px', fontWeight: 600, cursor: 'pointer', transition: 'background 0.12s',
+            display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px',
+            background: 'none', border: '1px solid #e2e8f0', borderRadius: '8px',
+            cursor: 'pointer', fontSize: '12px', fontWeight: 500, color: '#334155',
+            transition: 'background 0.12s, border-color 0.12s',
           }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = '#4356E8')}
-          onMouseLeave={(e) => (e.currentTarget.style.background = '#5B6EF5')}
+          onMouseEnter={(e) => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.borderColor = '#cbd5e1' }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.borderColor = '#e2e8f0' }}
         >
-          <Link2 size={12} />
-          Copiar link
+          <Settings size={12} color="#64748b" />
+          Configurações
         </button>
+
+        <div style={{ position: 'relative' }}>
+          <button
+            onClick={() => setShowShare((v) => !v)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '5px', padding: '6px 14px',
+              background: '#5B6EF5', border: 'none', borderRadius: '8px',
+              color: 'white', fontSize: '12px', fontWeight: 600, cursor: 'pointer', transition: 'background 0.12s',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = '#4356E8')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = '#5B6EF5')}
+          >
+            <Share2 size={12} />
+            Compartilhar
+            <ChevronDown size={11} style={{ transform: showShare ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+          </button>
+
+          {showShare && (
+            <ShareDropdown
+              onClose={() => setShowShare(false)}
+              onExportJson={onExportJson}
+              onExportPng={onExportPng}
+            />
+          )}
+        </div>
       </div>
+
+      {showSettings && (
+        <BoardSettingsModal
+          boardName={boardName}
+          onRename={onRename}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
     </header>
   )
 }
@@ -1146,6 +1303,8 @@ export default function App() {
   const [boards, setBoards]           = useState<Board[]>([])
   const [showTemplatePicker, setShowTemplatePicker] = useState(false)
   const [switchingBoard, setSwitchingBoard]         = useState(false)
+  const exportJsonRef = useRef<() => void>(() => {})
+  const exportPngRef  = useRef<() => void>(() => {})
 
   const refreshBoards = useCallback(async () => {
     try { setBoards(await listBoards()) } catch { /* non-critical */ }
@@ -1225,6 +1384,8 @@ export default function App() {
         boards={boards} currentBoardId={boardId}
         onSwitchBoard={handleSwitchBoard} onNewBoard={() => setShowTemplatePicker(true)}
         onDeleteBoard={handleDeleteBoard} onRenameBoard={handleRenameBoard}
+        onExportJson={() => exportJsonRef.current()}
+        onExportPng={() => exportPngRef.current()}
       />
       <ReactFlowProvider>
         <FlowCanvas
@@ -1233,6 +1394,7 @@ export default function App() {
           initialBoardNodes={seedNodes}
           initialBoardEdges={seedEdges}
           onSaveStatus={setSaveStatus}
+          onRegisterExport={(json, png) => { exportJsonRef.current = json; exportPngRef.current = png }}
         />
       </ReactFlowProvider>
 
