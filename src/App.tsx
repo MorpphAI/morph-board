@@ -53,7 +53,7 @@ function buildNodeData(type: string, variant?: string): Record<string, unknown> 
   switch (type) {
     case 'step':       return { title: 'Nova Etapa', description: 'Descrição da etapa', icon: '⭐' }
     case 'emotion':    return { iconName: 'Meh', label: 'Neutro', value: 3 }
-    case 'touchpoint': return { label: 'Canal', icon: '📱', color: '#5B6EF5' }
+    case 'touchpoint': return { label: 'Canal', iconName: 'Smartphone', color: '#5B6EF5' }
     case 'sticky':     return { text: 'Duplo clique para editar...', color: '#fef08a' }
     case 'shape':      return { variant: variant ?? 'rect', color: '#5B6EF5', label: '' }
     case 'text':       return { text: 'Duplo clique para editar', color: '#0f172a', fontSize: 14 }
