@@ -18,12 +18,16 @@ import {
   type Connection,
   type Edge,
   type Node,
+  type FinalConnectionState,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import { toPng } from 'html-to-image'
 
 import {
-  Share2, Users, ChevronDown, Map, CheckCircle2, Loader2, AlertCircle,
+  Link2, ChevronDown, Map, CheckCircle2, Loader2, AlertCircle,
   Pencil, Plus, Trash2, LayoutTemplate, X, Check, LayoutGrid,
+  Copy, Scissors, CopyPlus, StickyNote, Footprints, FileJson, Image,
+  Square, Circle, Diamond, Hexagon, Type, ArrowRight, Rows3, Smile, Keyboard,
 } from 'lucide-react'
 
 import { StepNode }       from './components/StepNode'
@@ -36,6 +40,7 @@ import { TextNode }       from './components/TextNode'
 import { ArrowNode }      from './components/ArrowNode'
 import { Dock }           from './components/Dock'
 import { EditableEdge }   from './components/EditableEdge'
+import { ContextMenu, type ContextMenuItem } from './components/ContextMenu'
 import { initialNodes, initialEdges } from './lib/initialData'
 import {
   loadOrCreateBoard, saveBoard, renameBoard,
@@ -144,6 +149,84 @@ function useUndoRedo(
   return { undo, redo }
 }
 
+// ─── Quick Connect Menu ───────────────────────────────────────────────────────
+const QUICK_CONNECT_OPTIONS: { label: string; type: string; variant?: string; icon: React.ReactNode; color: string }[] = [
+  { label: 'Etapa',      type: 'step',                        icon: <Footprints size={14} />, color: '#5B6EF5' },
+  { label: 'Canal',      type: 'touchpoint',                  icon: <Smile size={14} />,      color: '#0ea5e9' },
+  { label: 'Post-it',    type: 'sticky',                      icon: <StickyNote size={14} />, color: '#f59e0b' },
+  { label: 'Caixa',      type: 'shape', variant: 'rect',      icon: <Square size={14} />,     color: '#64748b' },
+  { label: 'Círculo',    type: 'shape', variant: 'circle',    icon: <Circle size={14} />,     color: '#64748b' },
+  { label: 'Losango',    type: 'shape', variant: 'diamond',   icon: <Diamond size={14} />,    color: '#64748b' },
+  { label: 'Hexágono',   type: 'shape', variant: 'hexagon',   icon: <Hexagon size={14} />,    color: '#64748b' },
+  { label: 'Texto',      type: 'text',                        icon: <Type size={14} />,       color: '#64748b' },
+  { label: 'Seta',       type: 'arrow',                       icon: <ArrowRight size={14} />, color: '#64748b' },
+  { label: 'Faixa',      type: 'lane',                        icon: <Rows3 size={14} />,      color: '#64748b' },
+]
+
+function QuickConnectMenu({
+  x, y, sourceNode, onSelect, onClose,
+}: {
+  x: number; y: number; sourceNode: Node
+  onSelect: (type: string, variant?: string, clone?: boolean) => void
+  onClose: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const menuWidth = 180, menuHeight = (QUICK_CONNECT_OPTIONS.length + 1) * 34 + 16
+  const cx = Math.min(x, window.innerWidth  - menuWidth  - 8)
+  const cy = Math.min(y, window.innerHeight - menuHeight - 8)
+
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as globalThis.Node)) onClose() }
+    const hk = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('mousedown', h)
+    window.addEventListener('keydown', hk)
+    return () => { document.removeEventListener('mousedown', h); window.removeEventListener('keydown', hk) }
+  }, [onClose])
+
+  const btnStyle = (color = '#334155'): React.CSSProperties => ({
+    width: '100%', display: 'flex', alignItems: 'center', gap: '8px',
+    padding: '6px 10px', borderRadius: '7px', border: 'none',
+    background: 'transparent', cursor: 'pointer', textAlign: 'left',
+    fontSize: '12px', fontWeight: 500, color,
+  })
+
+  return (
+    <div ref={ref} style={{
+      position: 'fixed', left: cx, top: cy, zIndex: 99999, minWidth: `${menuWidth}px`,
+      background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px',
+      padding: '5px', boxShadow: '0 8px 32px rgba(0,0,0,0.13)',
+      fontFamily: "'DM Sans', sans-serif",
+    }}>
+      <p style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.08em', textTransform: 'uppercase', margin: '4px 10px 6px', padding: 0 }}>
+        Conectar a…
+      </p>
+      {/* Clone option first */}
+      <button
+        style={{ ...btnStyle('#5B6EF5'), fontWeight: 600, background: 'rgba(91,110,245,0.06)' }}
+        onClick={() => onSelect(sourceNode.type ?? 'step', (sourceNode.data as Record<string,unknown>)?.variant as string | undefined, true)}
+        onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(91,110,245,0.12)' }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(91,110,245,0.06)' }}
+      >
+        <Copy size={14} style={{ opacity: 0.7 }} />
+        Clonar tipo atual
+      </button>
+      <div style={{ height: '1px', background: '#e2e8f0', margin: '4px 0' }} />
+      {QUICK_CONNECT_OPTIONS.map((opt) => (
+        <button
+          key={opt.type + (opt.variant ?? '')}
+          style={btnStyle()}
+          onClick={() => onSelect(opt.type, opt.variant)}
+          onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f5f9' }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}
+        >
+          <span style={{ color: opt.color, opacity: 0.8, display: 'flex' }}>{opt.icon}</span>
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 // ─── Flow Canvas ──────────────────────────────────────────────────────────────
 function FlowCanvas({
   boardId, initialBoardNodes, initialBoardEdges, onSaveStatus,
@@ -155,14 +238,19 @@ function FlowCanvas({
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialBoardNodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialBoardEdges)
-  const [showMinimap, setShowMinimap] = useState(false)
-  const [aligning, setAligning]       = useState(false)
+  const [showMinimap, setShowMinimap]   = useState(false)
+  const [aligning, setAligning]         = useState(false)
+  const [ctxMenu, setCtxMenu]           = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
+  const [quickConnect, setQuickConnect] = useState<{ x: number; y: number; sourceNode: Node } | null>(null)
+  const [exporting, setExporting]       = useState(false)
 
   const { screenToFlowPosition, fitView } = useReactFlow()
 
-  const saveTimer      = useRef<ReturnType<typeof setTimeout>>()
-  const isFirstRender  = useRef(true)
-  const clipboard      = useRef<Node[]>([])
+  const saveTimer         = useRef<ReturnType<typeof setTimeout>>()
+  const isFirstRender     = useRef(true)
+  const clipboard         = useRef<Node[]>([])
+  const connectingNodeRef = useRef<Node | null>(null)
+  const flowWrapperRef    = useRef<HTMLDivElement>(null)
 
   const { undo, redo } = useUndoRedo(nodes, edges, setNodes as never, setEdges as never, isFirstRender)
 
@@ -340,8 +428,118 @@ function FlowCanvas({
     [screenToFlowPosition, setNodes]
   )
 
+  // ── Context menu handlers ─────────────────────────────────────────────────
+  const onNodeContextMenu = useCallback((e: React.MouseEvent, node: Node) => {
+    e.preventDefault()
+    const items: ContextMenuItem[] = [
+      { type: 'action', label: 'Duplicar', icon: <CopyPlus size={13} />, shortcut: 'Ctrl+D', onClick: () => {
+        const now = Date.now()
+        setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), {
+          ...node, id: `${node.type}-${now}`,
+          position: { x: node.position.x + 24, y: node.position.y + 24 }, selected: true,
+        }])
+      }},
+      { type: 'action', label: 'Copiar', icon: <Copy size={13} />, shortcut: 'Ctrl+C', onClick: () => { clipboard.current = [node] }},
+      { type: 'action', label: 'Recortar', icon: <Scissors size={13} />, shortcut: 'Ctrl+X', onClick: () => {
+        clipboard.current = [node]
+        setNodes((nds) => nds.filter((n) => n.id !== node.id))
+        setEdges((eds) => eds.filter((e) => e.source !== node.id && e.target !== node.id))
+      }},
+      { type: 'separator' },
+      { type: 'action', label: 'Excluir', icon: <Trash2 size={13} />, shortcut: 'Delete', danger: true, onClick: () => {
+        setNodes((nds) => nds.filter((n) => n.id !== node.id))
+        setEdges((eds) => eds.filter((e) => e.source !== node.id && e.target !== node.id))
+      }},
+    ]
+    setCtxMenu({ x: e.clientX, y: e.clientY, items })
+  }, [setNodes, setEdges])
+
+  const onPaneContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault()
+    const position = screenToFlowPosition({ x: e.clientX, y: e.clientY })
+    const hasCb = clipboard.current.length > 0
+    const items: ContextMenuItem[] = [
+      ...(hasCb ? [{
+        type: 'action' as const, label: 'Colar', icon: <Copy size={13} />, shortcut: 'Ctrl+V',
+        onClick: () => {
+          const now = Date.now()
+          const pasted = clipboard.current.map((n, i) => ({
+            ...n, id: `${n.type}-${now}-${i}`,
+            position: { x: position.x + i * 24, y: position.y + i * 24 }, selected: true,
+          }))
+          setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), ...pasted])
+        },
+      }] : []),
+      { type: 'action', label: 'Adicionar Etapa', icon: <Footprints size={13} />, onClick: () => addNode('step') },
+      { type: 'action', label: 'Adicionar Post-it', icon: <StickyNote size={13} />, onClick: () => addNode('sticky') },
+      { type: 'separator' },
+      { type: 'action', label: 'Auto-organizar', icon: <LayoutGrid size={13} />, shortcut: 'Ctrl+Shift+A', onClick: handleAutoAlign },
+      { type: 'action', label: 'Selecionar tudo', shortcut: 'Ctrl+A', onClick: () => setNodes((nds) => nds.map((n) => n.type === 'lane' ? n : { ...n, selected: true })) },
+    ]
+    setCtxMenu({ x: e.clientX, y: e.clientY, items })
+  }, [screenToFlowPosition, setNodes, addNode, handleAutoAlign])
+
+  // ── Quick connect (drag edge to empty space) ──────────────────────────────
+  const onConnectStart = useCallback((_: React.MouseEvent | React.TouchEvent, { nodeId }: { nodeId: string | null }) => {
+    if (nodeId) connectingNodeRef.current = nodes.find((n) => n.id === nodeId) ?? null
+  }, [nodes])
+
+  const onConnectEnd = useCallback((event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
+    if (!state.isValid && connectingNodeRef.current) {
+      const { clientX, clientY } = 'touches' in event
+        ? (event as TouchEvent).changedTouches[0]
+        : event as MouseEvent
+      setQuickConnect({ x: clientX, y: clientY, sourceNode: connectingNodeRef.current })
+    }
+    connectingNodeRef.current = null
+  }, [])
+
+  const handleQuickConnectSelect = useCallback((type: string, variant?: string, clone = false) => {
+    if (!quickConnect) return
+    const position = screenToFlowPosition({ x: quickConnect.x + 20, y: quickConnect.y })
+    const id       = `${type}-${Date.now()}`
+    const data     = clone
+      ? { ...quickConnect.sourceNode.data }
+      : buildNodeData(type, variant)
+    const style    = buildNodeStyle(type)
+    const newNode: Node = {
+      id, type, position, data,
+      zIndex: type === 'lane' ? -1 : 1,
+      ...(style && { style }),
+    }
+    setNodes((nds) => [...nds, newNode])
+    setEdges((eds) => addEdge({
+      id: `e-${quickConnect.sourceNode.id}-${id}`,
+      source: quickConnect.sourceNode.id, target: id,
+      type: 'editable',
+      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: '#5B6EF5' },
+      data: { edgeType: 'smoothstep', lineStyle: 'solid', color: '#5B6EF5', strokeWidth: 1.5 },
+    }, eds))
+    setQuickConnect(null)
+  }, [quickConnect, screenToFlowPosition, setNodes, setEdges])
+
+  // ── Export ────────────────────────────────────────────────────────────────
+  const exportAsJson = useCallback(() => {
+    const data = JSON.stringify({ nodes, edges }, null, 2)
+    const blob = new Blob([data], { type: 'application/json' })
+    const url  = URL.createObjectURL(blob)
+    const a    = Object.assign(document.createElement('a'), { href: url, download: 'board.json' })
+    a.click(); URL.revokeObjectURL(url)
+  }, [nodes, edges])
+
+  const exportAsPng = useCallback(async () => {
+    const el = flowWrapperRef.current?.querySelector('.react-flow__renderer') as HTMLElement | null
+    if (!el) return
+    setExporting(true)
+    try {
+      const url = await toPng(el, { backgroundColor: '#f1f5f9', pixelRatio: 2 })
+      const a   = Object.assign(document.createElement('a'), { href: url, download: 'board.png' })
+      a.click()
+    } finally { setExporting(false) }
+  }, [])
+
   return (
-    <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+    <div ref={flowWrapperRef} style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
       <ReactFlow
         nodes={nodes} edges={edges}
         onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
@@ -359,6 +557,11 @@ function FlowCanvas({
         snapGrid={[8, 8]} snapToGrid
         panOnScroll panOnDrag elevateNodesOnSelect
         proOptions={{ hideAttribution: true }}
+        onNodeContextMenu={onNodeContextMenu}
+        onPaneContextMenu={onPaneContextMenu}
+        onPaneClick={() => { setCtxMenu(null); setQuickConnect(null) }}
+        onConnectStart={onConnectStart}
+        onConnectEnd={onConnectEnd}
       >
         <Background color="#cbd5e1" gap={24} size={1} variant={BackgroundVariant.Dots} />
         <Controls position="bottom-right" style={{ bottom: '20px', right: '20px' }} />
@@ -392,7 +595,28 @@ function FlowCanvas({
         >
           <LayoutGrid size={13} style={{ transition: 'transform 0.3s', transform: aligning ? 'rotate(90deg)' : 'none' }} />
         </CanvasBtn>
+
+        <CanvasBtn onClick={exportAsJson} title="Exportar como JSON" disabled={false}>
+          <FileJson size={13} />
+        </CanvasBtn>
+
+        <CanvasBtn onClick={exportAsPng} title="Exportar como PNG" disabled={exporting}>
+          <Image size={13} />
+        </CanvasBtn>
       </div>
+
+      {ctxMenu && (
+        <ContextMenu x={ctxMenu.x} y={ctxMenu.y} items={ctxMenu.items} onClose={() => setCtxMenu(null)} />
+      )}
+
+      {quickConnect && (
+        <QuickConnectMenu
+          x={quickConnect.x} y={quickConnect.y}
+          sourceNode={quickConnect.sourceNode}
+          onSelect={handleQuickConnectSelect}
+          onClose={() => setQuickConnect(null)}
+        />
+      )}
     </div>
   )
 }
@@ -697,6 +921,77 @@ function BoardDropdown({
   )
 }
 
+// ─── Shortcuts Tooltip ────────────────────────────────────────────────────────
+const SHORTCUTS = [
+  { key: 'Ctrl+Z',       label: 'Desfazer' },
+  { key: 'Ctrl+Y',       label: 'Refazer' },
+  { key: 'Ctrl+A',       label: 'Selecionar tudo' },
+  { key: 'Ctrl+C',       label: 'Copiar' },
+  { key: 'Ctrl+X',       label: 'Recortar' },
+  { key: 'Ctrl+V',       label: 'Colar' },
+  { key: 'Ctrl+D',       label: 'Duplicar seleção' },
+  { key: 'Ctrl+Shift+A', label: 'Auto-organizar' },
+  { key: 'Delete',       label: 'Excluir seleção' },
+  { key: 'Scroll',       label: 'Pan / Zoom' },
+]
+
+function ShortcutsTooltip() {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as globalThis.Node)) setOpen(false) }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
+  }, [open])
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        title="Atalhos de teclado"
+        aria-label="Atalhos de teclado"
+        style={{
+          display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px',
+          background: 'none', border: '1px solid #e2e8f0', borderRadius: '8px',
+          cursor: 'pointer', fontSize: '12px', fontWeight: 500, color: '#334155',
+          transition: 'background 0.12s, border-color 0.12s',
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.borderColor = '#cbd5e1' }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.borderColor = '#e2e8f0' }}
+      >
+        <Keyboard size={12} color="#64748b" />
+        Atalhos
+      </button>
+
+      {open && (
+        <div style={{
+          position: 'absolute', top: '38px', right: 0, zIndex: 1000,
+          width: '220px', background: '#ffffff', border: '1px solid #e2e8f0',
+          borderRadius: '12px', padding: '10px 12px',
+          boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+          fontFamily: "'DM Sans', sans-serif",
+        }}>
+          <p style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.08em', textTransform: 'uppercase', margin: '0 0 8px' }}>
+            Atalhos de teclado
+          </p>
+          {SHORTCUTS.map(({ key, label }) => (
+            <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 0' }}>
+              <span style={{ fontSize: '12px', color: '#475569' }}>{label}</span>
+              <kbd style={{
+                fontSize: '10px', fontWeight: 600, color: '#334155',
+                background: '#f1f5f9', border: '1px solid #e2e8f0',
+                borderRadius: '4px', padding: '2px 6px', fontFamily: 'inherit',
+              }}>{key}</kbd>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ─── Header ───────────────────────────────────────────────────────────────────
 function Header({
   boardName, saveStatus, onRename,
@@ -777,35 +1072,25 @@ function Header({
         <SaveBadge status={saveStatus} />
       </div>
 
-      {/* Right side: avatars + share */}
+      {/* Right side: shortcuts help + copy link */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <button style={{
-          display: 'flex', alignItems: 'center', gap: '6px', padding: '5px 10px',
-          background: 'none', border: '1px solid #e2e8f0', borderRadius: '8px',
-          cursor: 'pointer', fontSize: '12px', fontWeight: 500, color: '#334155',
-          transition: 'background 0.12s, border-color 0.12s',
-        }}
-        onMouseEnter={(e) => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.borderColor = '#cbd5e1' }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.borderColor = '#e2e8f0' }}>
-          <Users size={12} color="#64748b" />
-          <div style={{ display: 'flex' }}>
-            {[{ letter: 'A', color: '#5B6EF5' }, { letter: 'B', color: '#0ea5e9' }, { letter: 'C', color: '#10b981' }].map(({ letter, color }, i) => (
-              <div key={i} style={{ width: '20px', height: '20px', borderRadius: '50%', background: color, border: '2px solid #ffffff', marginLeft: i === 0 ? '2px' : '-6px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: 700, color: 'white' }}>
-                {letter}
-              </div>
-            ))}
-          </div>
-        </button>
+        <ShortcutsTooltip />
 
-        <button style={{
-          display: 'flex', alignItems: 'center', gap: '5px', padding: '6px 14px',
-          background: '#5B6EF5', border: 'none', borderRadius: '8px',
-          color: 'white', fontSize: '12px', fontWeight: 600, cursor: 'pointer', transition: 'background 0.12s',
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.background = '#4356E8')}
-        onMouseLeave={(e) => (e.currentTarget.style.background = '#5B6EF5')}>
-          <Share2 size={12} />
-          Compartilhar
+        <button
+          title="Copiar link do board"
+          onClick={() => {
+            navigator.clipboard.writeText(window.location.href).catch(() => {})
+          }}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '5px', padding: '6px 14px',
+            background: '#5B6EF5', border: 'none', borderRadius: '8px',
+            color: 'white', fontSize: '12px', fontWeight: 600, cursor: 'pointer', transition: 'background 0.12s',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.background = '#4356E8')}
+          onMouseLeave={(e) => (e.currentTarget.style.background = '#5B6EF5')}
+        >
+          <Link2 size={12} />
+          Copiar link
         </button>
       </div>
     </header>
