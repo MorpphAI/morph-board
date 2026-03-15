@@ -49,31 +49,41 @@ body {
   stroke: #5B6EF5;
 }
 
-/* ─── Handles — slightly visible always, bright on hover ─── */
+/* ─── Handles — large invisible hit area, small visual dot ── */
 .react-flow__handle {
   width: 12px;
   height: 12px;
   background: #ffffff;
   border: 2px solid #5B6EF5;
   border-radius: 50%;
-  opacity: 0.25;
+  opacity: 0;                  /* hidden until node hovered */
   transition: opacity 0.12s, transform 0.12s, background 0.12s, box-shadow 0.12s;
   z-index: 10;
   cursor: crosshair;
+  position: relative;
 }
 
-/* More visible on node hover / selection */
+/* Expanded transparent hit area (32×32 effective target) */
+.react-flow__handle::after {
+  content: '';
+  position: absolute;
+  inset: -10px;               /* +10px on every side → 32×32 click zone */
+  border-radius: 50%;
+  background: transparent;
+}
+
+/* Visible when node is hovered or selected */
 .react-flow__node:hover .react-flow__handle,
 .react-flow__node.selected .react-flow__handle {
-  opacity: 0.8;
+  opacity: 0.65;
 }
 
-/* Handle hover — grow + fill */
+/* Handle direct hover — grow + fill */
 .react-flow__handle:hover {
   opacity: 1 !important;
   transform: scale(1.5);
   background: #5B6EF5;
-  box-shadow: 0 0 0 4px rgba(91,110,245,0.2);
+  box-shadow: 0 0 0 6px rgba(91,110,245,0.18);
 }
 
 /* Valid connection target */
@@ -81,8 +91,8 @@ body {
 .react-flow__handle.connecting {
   background: #10b981 !important;
   border-color: #10b981 !important;
-  box-shadow: 0 0 0 5px rgba(16,185,129,0.25) !important;
-  transform: scale(1.6) !important;
+  box-shadow: 0 0 0 6px rgba(16,185,129,0.22) !important;
+  transform: scale(1.5) !important;
   opacity: 1 !important;
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect, useRef } from 'react'
+import { useCallback, useState, useEffect, useRef, useMemo } from 'react'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -26,7 +26,8 @@ import {
   Link2, Share2, Settings, ChevronDown, Map, CheckCircle2, Loader2, AlertCircle,
   Pencil, Plus, Trash2, LayoutTemplate, X, Check, LayoutGrid,
   Copy, Scissors, CopyPlus, StickyNote, Footprints, FileJson, Image,
-  Square, Circle, Diamond, Hexagon, Type, ArrowRight, Rows3, Smile,
+  Square, Circle, Diamond, Hexagon, Type, ArrowRight, Smile,
+  Maximize2, Minimize2, Search, Scan,
 } from 'lucide-react'
 
 import { StepNode }       from './components/StepNode'
@@ -38,6 +39,7 @@ import { ShapeNode }      from './components/ShapeNode'
 import { TextNode }       from './components/TextNode'
 import { ArrowNode }      from './components/ArrowNode'
 import { Dock }           from './components/Dock'
+import { AlignmentBar }   from './components/AlignmentBar'
 import { EditableEdge }   from './components/EditableEdge'
 import { ContextMenu, type ContextMenuItem } from './components/ContextMenu'
 import { initialNodes, initialEdges } from './lib/initialData'
@@ -266,12 +268,15 @@ function QuickConnectMenu({
 // ─── Flow Canvas ──────────────────────────────────────────────────────────────
 function FlowCanvas({
   boardId, initialBoardNodes, initialBoardEdges, onSaveStatus, onRegisterExport,
+  presentationMode, onTogglePresentation,
 }: {
   boardId: string
   initialBoardNodes: Node[]
   initialBoardEdges: Edge[]
   onSaveStatus: (s: SaveStatus) => void
   onRegisterExport: (json: () => void, png: () => void) => void
+  presentationMode: boolean
+  onTogglePresentation: () => void
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialBoardNodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialBoardEdges)
@@ -280,6 +285,20 @@ function FlowCanvas({
   const [ctxMenu, setCtxMenu]           = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
   const [quickConnect, setQuickConnect] = useState<{ x: number; y: number; sourceNode: Node } | null>(null)
   const [exporting, setExporting]       = useState(false)
+  const [searchQuery, setSearchQuery]   = useState('')
+  const [isSearching, setIsSearching]   = useState(false)
+
+  // Computed nodes with search dimming (doesn't touch saved state)
+  const displayNodes = useMemo(() => {
+    if (!isSearching || !searchQuery.trim()) return nodes
+    const q = searchQuery.toLowerCase()
+    return nodes.map((n) => {
+      const d = n.data as Record<string, unknown>
+      const text = [d.title, d.description, d.text, d.label].filter(Boolean).join(' ').toLowerCase()
+      const match = text.includes(q)
+      return { ...n, style: { ...n.style, opacity: match ? 1 : 0.15, transition: 'opacity 0.2s' } }
+    })
+  }, [nodes, isSearching, searchQuery])
 
   const { screenToFlowPosition, fitView } = useReactFlow()
 
@@ -352,6 +371,12 @@ function FlowCanvas({
     setTimeout(() => { fitView({ padding: 0.12, duration: 450 }); setTimeout(() => setAligning(false), 500) }, 50)
   }, [nodes, setNodes, fitView])
 
+  const zoomToSelection = useCallback(() => {
+    const selected = nodes.filter((n) => n.selected && n.type !== 'lane')
+    if (selected.length === 0) { fitView({ padding: 0.12, duration: 400 }); return }
+    fitView({ nodes: selected, padding: 0.2, duration: 400 })
+  }, [nodes, fitView])
+
   // ── Keyboard shortcuts ────────────────────────────────────────────────────
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -423,11 +448,26 @@ function FlowCanvas({
 
       // Ctrl+Shift+A — auto-align
       if (meta && e.shiftKey && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); handleAutoAlign(); return }
+
+      // Ctrl+F — search
+      if (meta && e.key === 'f') { e.preventDefault(); setIsSearching(true); return }
+
+      // Escape — close search / presentation
+      if (e.key === 'Escape') {
+        if (isSearching) { setIsSearching(false); setSearchQuery(''); return }
+        return
+      }
+
+      // F — presentation mode toggle
+      if (e.key === 'f' || e.key === 'F') { onTogglePresentation(); return }
+
+      // Z — zoom to selection / fit all
+      if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); zoomToSelection(); return }
     }
 
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [nodes, setNodes, setEdges, undo, redo, handleAutoAlign])
+  }, [nodes, setNodes, setEdges, undo, redo, handleAutoAlign, isSearching, onTogglePresentation, zoomToSelection])
 
   // ── Connect / Reconnect ───────────────────────────────────────────────────
   const onReconnect = useCallback(
@@ -588,14 +628,62 @@ function FlowCanvas({
   // Register export fns with parent
   useEffect(() => { onRegisterExport(exportAsJson, exportAsPng) }, [exportAsJson, exportAsPng])
 
+  const handleAlignmentUpdate = useCallback((updates: Record<string, { x: number; y: number }>) => {
+    setNodes((nds) => nds.map((n) => updates[n.id] ? { ...n, position: updates[n.id] } : n))
+  }, [setNodes])
+
   return (
     <div
       ref={flowWrapperRef}
       style={{ flex: 1, position: 'relative', overflow: 'hidden' }}
       onMouseMove={(e) => { mousePosRef.current = { x: e.clientX, y: e.clientY } }}
     >
+      {/* Search bar */}
+      {isSearching && (
+        <div style={{ position: 'absolute', top: '12px', left: '50%', transform: 'translateX(-50%)', zIndex: 20, display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#fff', border: '1.5px solid #5B6EF5', borderRadius: '10px', padding: '7px 12px', boxShadow: '0 4px 16px rgba(91,110,245,0.15)', minWidth: '280px' }}>
+            <Search size={14} color="#5B6EF5" style={{ flexShrink: 0 }} />
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar nodes..."
+              aria-label="Buscar nodes"
+              style={{ flex: 1, border: 'none', outline: 'none', fontSize: '13px', color: '#0f172a', background: 'transparent', fontFamily: 'inherit' }}
+            />
+            {searchQuery && (
+              <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+                {displayNodes.filter(n => (n.style?.opacity ?? 1) === 1 && n.type !== 'lane').length} resultado(s)
+              </span>
+            )}
+          </div>
+          <button onClick={() => { setIsSearching(false); setSearchQuery('') }} title="Fechar busca (Esc)"
+            style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b' }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = '#f1f5f9')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = '#fff')}>
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* Alignment bar */}
+      <AlignmentBar nodes={nodes} onAlign={handleAlignmentUpdate} />
+
+      {/* Presentation mode exit overlay */}
+      {presentationMode && (
+        <button
+          onClick={onTogglePresentation}
+          title="Sair da apresentação (F)"
+          style={{ position: 'absolute', top: '12px', right: '12px', zIndex: 20, display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: 'rgba(15,23,42,0.7)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '12px', fontWeight: 600, backdropFilter: 'blur(4px)' }}
+          onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(15,23,42,0.9)')}
+          onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(15,23,42,0.7)')}>
+          <Minimize2 size={13} />
+          Sair da apresentação
+        </button>
+      )}
+
       <ReactFlow
-        nodes={nodes} edges={edges}
+        nodes={displayNodes} edges={edges}
         onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
         onConnect={onConnect} onReconnect={onReconnect}
         nodeTypes={nodeTypes} edgeTypes={edgeTypes}
@@ -611,11 +699,11 @@ function FlowCanvas({
         snapGrid={[8, 8]} snapToGrid
         panOnScroll panOnDrag elevateNodesOnSelect
         proOptions={{ hideAttribution: true }}
-        onNodeContextMenu={onNodeContextMenu}
-        onPaneContextMenu={onPaneContextMenu}
+        onNodeContextMenu={onNodeContextMenu as never}
+        onPaneContextMenu={onPaneContextMenu as never}
         onPaneClick={() => { setCtxMenu(null); setQuickConnect(null) }}
-        onConnectStart={onConnectStart}
-        onConnectEnd={onConnectEnd}
+        onConnectStart={onConnectStart as never}
+        onConnectEnd={onConnectEnd as never}
       >
         <Background color="#cbd5e1" gap={24} size={1} variant={BackgroundVariant.Dots} />
         <Controls position="bottom-right" style={{ bottom: '20px', right: '20px' }} />
@@ -629,35 +717,44 @@ function FlowCanvas({
         )}
       </ReactFlow>
 
-      <Dock onAdd={addNode} />
+      {!presentationMode && <Dock onAdd={addNode} />}
 
       {/* Bottom-left controls */}
-      <div style={{ position: 'absolute', bottom: '20px', left: '20px', zIndex: 10, display: 'flex', gap: '6px' }}>
-        <CanvasBtn
-          onClick={() => setShowMinimap((v) => !v)}
-          title={showMinimap ? 'Ocultar minimap' : 'Mostrar minimap'}
-          active={showMinimap}
-        >
-          <Map size={13} />
-        </CanvasBtn>
+      {!presentationMode && (
+        <div style={{ position: 'absolute', bottom: '20px', left: '20px', zIndex: 10, display: 'flex', gap: '6px' }}>
+          <CanvasBtn
+            onClick={() => setShowMinimap((v) => !v)}
+            title={showMinimap ? 'Ocultar minimap' : 'Mostrar minimap'}
+            active={showMinimap}
+          >
+            <Map size={13} />
+          </CanvasBtn>
 
-        <CanvasBtn
-          onClick={handleAutoAlign}
-          title="Auto-organizar por faixa (Ctrl+Shift+A)"
-          active={aligning}
-          disabled={aligning}
-        >
-          <LayoutGrid size={13} style={{ transition: 'transform 0.3s', transform: aligning ? 'rotate(90deg)' : 'none' }} />
-        </CanvasBtn>
+          <CanvasBtn onClick={handleAutoAlign} title="Auto-organizar (Ctrl+Shift+A)" active={aligning} disabled={aligning}>
+            <LayoutGrid size={13} style={{ transition: 'transform 0.3s', transform: aligning ? 'rotate(90deg)' : 'none' }} />
+          </CanvasBtn>
 
-        <CanvasBtn onClick={exportAsJson} title="Exportar como JSON" disabled={false}>
-          <FileJson size={13} />
-        </CanvasBtn>
+          <CanvasBtn onClick={zoomToSelection} title="Zoom para seleção / tudo (Z)">
+            <Focus2 size={13} />
+          </CanvasBtn>
 
-        <CanvasBtn onClick={exportAsPng} title="Exportar como PNG" disabled={exporting}>
-          <Image size={13} />
-        </CanvasBtn>
-      </div>
+          <CanvasBtn onClick={() => { setIsSearching(true) }} title="Buscar nodes (Ctrl+F)" active={isSearching}>
+            <Search size={13} />
+          </CanvasBtn>
+
+          <CanvasBtn onClick={onTogglePresentation} title="Modo apresentação (F)">
+            <Maximize2 size={13} />
+          </CanvasBtn>
+
+          <CanvasBtn onClick={exportAsJson} title="Exportar JSON">
+            <FileJson size={13} />
+          </CanvasBtn>
+
+          <CanvasBtn onClick={exportAsPng} title="Exportar PNG" disabled={exporting}>
+            <Image size={13} />
+          </CanvasBtn>
+        </div>
+      )}
 
       {ctxMenu && (
         <ContextMenu x={ctxMenu.x} y={ctxMenu.y} items={ctxMenu.items} onClose={() => setCtxMenu(null)} />
@@ -1341,6 +1438,7 @@ export default function App() {
   const [boards, setBoards]           = useState<Board[]>([])
   const [showTemplatePicker, setShowTemplatePicker] = useState(false)
   const [switchingBoard, setSwitchingBoard]         = useState(false)
+  const [presentationMode, setPresentationMode]     = useState(false)
   const exportJsonRef = useRef<() => void>(() => {})
   const exportPngRef  = useRef<() => void>(() => {})
 
@@ -1417,14 +1515,16 @@ export default function App() {
 
   return (
     <div style={{ height: '100vh', overflow: 'hidden', background: '#f1f5f9', display: 'flex', flexDirection: 'column' }}>
-      <Header
-        boardName={boardName} saveStatus={saveStatus} onRename={handleRename}
-        boards={boards} currentBoardId={boardId}
-        onSwitchBoard={handleSwitchBoard} onNewBoard={() => setShowTemplatePicker(true)}
-        onDeleteBoard={handleDeleteBoard} onRenameBoard={handleRenameBoard}
-        onExportJson={() => exportJsonRef.current()}
-        onExportPng={() => exportPngRef.current()}
-      />
+      {!presentationMode && (
+        <Header
+          boardName={boardName} saveStatus={saveStatus} onRename={handleRename}
+          boards={boards} currentBoardId={boardId}
+          onSwitchBoard={handleSwitchBoard} onNewBoard={() => setShowTemplatePicker(true)}
+          onDeleteBoard={handleDeleteBoard} onRenameBoard={handleRenameBoard}
+          onExportJson={() => exportJsonRef.current()}
+          onExportPng={() => exportPngRef.current()}
+        />
+      )}
       <ReactFlowProvider>
         <FlowCanvas
           key={boardId}
@@ -1433,6 +1533,8 @@ export default function App() {
           initialBoardEdges={seedEdges}
           onSaveStatus={setSaveStatus}
           onRegisterExport={(json, png) => { exportJsonRef.current = json; exportPngRef.current = png }}
+          presentationMode={presentationMode}
+          onTogglePresentation={() => setPresentationMode((v) => !v)}
         />
       </ReactFlowProvider>
 
