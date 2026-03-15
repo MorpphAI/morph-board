@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:reactflow.dev)",
+      "Bash(npm install:*)",
+      "Bash(cmd /c \"where node 2>&1 && where npm 2>&1\")",
+      "Bash(cmd /c \"node --version & npm --version & where node & where npm\")",
+      "Bash(cmd /c \"node -v\")",
+      "Bash(cmd /c \"npm -v\")",
+      "Bash(cmd /c \"dir C:\\\\Users\\\\vhalb\\\\AppData\\\\Roaming\\\\nvm\")",
+      "Bash(powershell -Command \"cd ''C:\\\\Users\\\\vhalb\\\\OneDrive\\\\Documentos\\\\morph-board\\\\morph-board''; node --version; npm --version\")",
+      "Bash(powershell -Command \"Get-ChildItem ''C:\\\\Program Files\\\\nodejs'' -ErrorAction SilentlyContinue; Get-ChildItem ''C:\\\\Program Files \\(x86\\)\\\\nodejs'' -ErrorAction SilentlyContinue; Get-ChildItem \"\"$env:APPDATA\\\\npm\"\" -ErrorAction SilentlyContinue; Get-ChildItem \"\"$env:ProgramFiles\\\\nodejs\"\" -ErrorAction SilentlyContinue\")",
+      "Bash(powershell -Command \"Get-ChildItem \"\"$env:LOCALAPPDATA\\\\claude-cli-nodejs\"\" -ErrorAction SilentlyContinue | Select-Object Name, FullName\")",
+      "Bash(powershell -Command \"Get-ChildItem \"\"$env:LOCALAPPDATA\\\\claude-cli-nodejs\\\\Cache\"\" -ErrorAction SilentlyContinue | Select-Object Name\")"
+    ]
+  }
+}
