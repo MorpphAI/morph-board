@@ -157,11 +157,11 @@ export const TEMPLATES: {
   id: TemplateId
   name: string
   description: string
-  icon: string
+  iconName: string   // Lucide icon name
   color: string
 }[] = [
-  { id: 'onboarding', name: 'Onboarding Contábil', description: 'Jornada completa de onboarding de clientes contábeis', icon: '🏦', color: '#5B6EF5' },
-  { id: 'funil',      name: 'Funil de Vendas',     description: 'Da descoberta ao fechamento do negócio',             icon: '🎯', color: '#0ea5e9' },
-  { id: 'suporte',    name: 'Suporte ao Cliente',  description: 'Do contato à resolução e feedback',                 icon: '🎧', color: '#10b981' },
-  { id: 'blank',      name: 'Em branco',           description: 'Canvas vazio para começar do zero',                 icon: '✨', color: '#94a3b8' },
+  { id: 'onboarding', name: 'Onboarding Contábil', description: 'Jornada completa de onboarding de clientes contábeis', iconName: 'Building2',   color: '#5B6EF5' },
+  { id: 'funil',      name: 'Funil de Vendas',     description: 'Da descoberta ao fechamento do negócio',             iconName: 'TrendingUp',  color: '#0ea5e9' },
+  { id: 'suporte',    name: 'Suporte ao Cliente',  description: 'Do contato à resolução e feedback',                 iconName: 'Headphones',  color: '#10b981' },
+  { id: 'blank',      name: 'Em branco',           description: 'Canvas vazio para começar do zero',                 iconName: 'Plus',        color: '#94a3b8' },
 ]

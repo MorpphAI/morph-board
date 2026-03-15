@@ -10,6 +10,7 @@ import {
   Smartphone,
   SmilePlus,
   ArrowRight,
+  Rows3,
 } from 'lucide-react'
 
 type DockProps = {
@@ -29,27 +30,28 @@ const TOOL_GROUPS: { label: string; tools: DockTool[] }[] = [
   {
     label: '',
     tools: [
-      { type: '', label: 'Mover', icon: <MousePointer2 size={16} />, tooltip: 'Mover / selecionar', dimmed: true },
+      { type: '', label: 'Mover', icon: <MousePointer2 size={16} />, tooltip: 'Mover / selecionar (V)', dimmed: true },
     ],
   },
   {
     label: 'Jornada',
     tools: [
-      { type: 'step',       label: 'Etapa',   icon: <Footprints size={16} />, tooltip: 'Etapa da jornada' },
-      { type: 'touchpoint', label: 'Canal',   icon: <Smartphone size={16} />, tooltip: 'Touchpoint / canal de contato' },
-      { type: 'emotion',    label: 'Emoção',   icon: <SmilePlus  size={16} />, tooltip: 'Sentimento do cliente' },
-      { type: 'sticky',     label: 'Post-it', icon: <StickyNote size={16} />, tooltip: 'Post-it de insight' },
+      { type: 'step',       label: 'Etapa',   icon: <Footprints size={16} />,  tooltip: 'Etapa da jornada (E)' },
+      { type: 'touchpoint', label: 'Canal',   icon: <Smartphone size={16} />,  tooltip: 'Touchpoint / canal de contato (T)' },
+      { type: 'emotion',    label: 'Emoção',  icon: <SmilePlus  size={16} />,  tooltip: 'Sentimento do cliente (M)' },
+      { type: 'sticky',     label: 'Post-it', icon: <StickyNote size={16} />,  tooltip: 'Post-it de insight (P)' },
+      { type: 'lane',       label: 'Faixa',   icon: <Rows3      size={16} />,  tooltip: 'Swim lane / faixa de organização (L)' },
     ],
   },
   {
     label: 'Formas',
     tools: [
-      { type: 'shape', variant: 'rect',    label: 'Caixa',   icon: <Square   size={16} />, tooltip: 'Retângulo' },
-      { type: 'shape', variant: 'circle',  label: 'Círculo', icon: <Circle   size={16} />, tooltip: 'Círculo' },
-      { type: 'shape', variant: 'diamond', label: 'Losango', icon: <Diamond  size={16} />, tooltip: 'Losango / decisão' },
-      { type: 'shape', variant: 'hexagon', label: 'Hex',     icon: <Hexagon  size={16} />, tooltip: 'Hexágono' },
-      { type: 'text',                      label: 'Texto',   icon: <Type     size={16} />, tooltip: 'Texto livre (duplo clique para editar)' },
-      { type: 'arrow',                     label: 'Seta',    icon: <ArrowRight size={16} />, tooltip: 'Seta direcional (duplo clique para girar)' },
+      { type: 'shape', variant: 'rect',    label: 'Caixa',    icon: <Square     size={16} />, tooltip: 'Retângulo (R)' },
+      { type: 'shape', variant: 'circle',  label: 'Círculo',  icon: <Circle     size={16} />, tooltip: 'Círculo (C)' },
+      { type: 'shape', variant: 'diamond', label: 'Losango',  icon: <Diamond    size={16} />, tooltip: 'Losango / decisão (D)' },
+      { type: 'shape', variant: 'hexagon', label: 'Hex',      icon: <Hexagon    size={16} />, tooltip: 'Hexágono' },
+      { type: 'text',                      label: 'Texto',    icon: <Type       size={16} />, tooltip: 'Texto livre — duplo clique para editar' },
+      { type: 'arrow',                     label: 'Seta',     icon: <ArrowRight size={16} />, tooltip: 'Seta direcional — duplo clique para girar' },
     ],
   },
 ]
@@ -65,7 +67,6 @@ export function Dock({ onAdd }: DockProps) {
         zIndex: 10,
         display: 'flex',
         alignItems: 'center',
-        gap: '0',
         background: '#ffffff',
         border: '1px solid #e2e8f0',
         borderRadius: '14px',
@@ -75,21 +76,14 @@ export function Dock({ onAdd }: DockProps) {
       }}
     >
       {TOOL_GROUPS.map((group, gi) => (
-        <div key={gi} style={{ display: 'flex', alignItems: 'center', gap: '0' }}>
-          {/* Group label + tools */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0' }}>
+        <div key={gi} style={{ display: 'flex', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center' }}>
             {group.label && (
-              <span
-                style={{
-                  fontSize: '8px',
-                  fontWeight: 700,
-                  color: '#94a3b8',
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  padding: '0 4px 0 8px',
-                  alignSelf: 'center',
-                }}
-              >
+              <span style={{
+                fontSize: '8px', fontWeight: 700, color: '#94a3b8',
+                letterSpacing: '0.1em', textTransform: 'uppercase',
+                padding: '0 4px 0 8px', alignSelf: 'center',
+              }}>
                 {group.label}
               </span>
             )}
@@ -98,17 +92,8 @@ export function Dock({ onAdd }: DockProps) {
             ))}
           </div>
 
-          {/* Divider between groups */}
           {gi < TOOL_GROUPS.length - 1 && (
-            <div
-              style={{
-                width: '1px',
-                height: '28px',
-                background: '#e2e8f0',
-                margin: '0 6px',
-                flexShrink: 0,
-              }}
-            />
+            <div style={{ width: '1px', height: '28px', background: '#e2e8f0', margin: '0 6px', flexShrink: 0 }} />
           )}
         </div>
       ))}
@@ -116,24 +101,14 @@ export function Dock({ onAdd }: DockProps) {
   )
 }
 
-function DockItem({
-  tool,
-  onAdd,
-}: {
-  tool: DockTool
-  onAdd: (type: string, variant?: string) => void
-}) {
+function DockItem({ tool, onAdd }: { tool: DockTool; onAdd: (type: string, variant?: string) => void }) {
   return (
     <button
       onClick={() => !tool.dimmed && onAdd(tool.type, tool.variant)}
       title={tool.tooltip}
       style={{
-        width: '48px',
-        height: '48px',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
+        width: '48px', height: '48px',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         gap: '3px',
         background: 'transparent',
         border: '1px solid transparent',
@@ -152,26 +127,11 @@ function DockItem({
         e.currentTarget.style.background = 'transparent'
         e.currentTarget.style.borderColor = 'transparent'
       }}
-      onMouseDown={(e) => {
-        if (tool.dimmed) return
-        e.currentTarget.style.background = '#e9edf3'
-      }}
-      onMouseUp={(e) => {
-        e.currentTarget.style.background = '#f1f5f9'
-      }}
+      onMouseDown={(e) => { if (!tool.dimmed) e.currentTarget.style.background = '#e9edf3' }}
+      onMouseUp={(e) => { e.currentTarget.style.background = '#f1f5f9' }}
     >
       <span style={{ color: '#475569', lineHeight: 1 }}>{tool.icon}</span>
-      <span
-        style={{
-          fontSize: '8px',
-          fontWeight: 600,
-          color: '#94a3b8',
-          letterSpacing: '0.03em',
-          textTransform: 'uppercase',
-          lineHeight: 1,
-          whiteSpace: 'nowrap',
-        }}
-      >
+      <span style={{ fontSize: '8px', fontWeight: 600, color: '#94a3b8', letterSpacing: '0.03em', textTransform: 'uppercase', lineHeight: 1, whiteSpace: 'nowrap' }}>
         {tool.label}
       </span>
     </button>
