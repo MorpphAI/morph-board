@@ -22,24 +22,42 @@
 src/
   components/
     LaneNode.tsx        # Swim lane de fundo (não interativo, zIndex -1)
-    StepNode.tsx        # Node de etapa da jornada (icon + title + description)
-    EmotionNode.tsx     # Node de emoção (emoji circular, valor 1–5)
-    TouchpointNode.tsx  # Node de canal/touchpoint (icon + label + color dot)
-    StickyNode.tsx      # Post-it de insight (cor de fundo clara, texto escuro)
-    Toolbar.tsx         # Sidebar esquerda para adicionar nodes ao canvas
+    StepNode.tsx        # Card de etapa com ícone, título, descrição e status badge
+    StepModal.tsx       # Modal Trello-style (status, checklist, comentários, anexos)
+    EmotionNode.tsx     # Node de emoção com ícone Lucide (intensidade 1–5)
+    TouchpointNode.tsx  # Node de canal com picker de ícone (25) e cor (10)
+    StickyNode.tsx      # Post-it redimensionável (11 cores)
+    ShapeNode.tsx       # Formas geométricas (retângulo, círculo, losango, hexágono)
+    TextNode.tsx        # Caixa de texto livre com edição inline
+    ArrowNode.tsx       # Seta SVG direcional (4 direções)
+    EditableEdge.tsx    # Aresta editável com toolbar flutuante
+    AlignmentBar.tsx    # Toolbar de alinhamento (visível com 2+ nodes selecionados)
+    ContextMenu.tsx     # Menu de contexto (botão direito no canvas/node)
+    Dock.tsx            # Toolbar inferior flutuante para adicionar nodes
+    ColorPicker.tsx     # Seletor de cor inline reutilizável
   lib/
-    initialData.ts      # Nodes e edges iniciais — jornada de onboarding contábil demo
+    supabase.ts         # Cliente Supabase + funções CRUD de boards
+    initialData.ts      # Board demo: Jornada de Onboarding Contábil
+    templates.ts        # Templates prontos: Funil de Vendas, Suporte ao Cliente
+    icons.ts            # Registro de ícones Lucide por nome (string → Component)
   App.tsx               # Canvas principal: Header + ReactFlowProvider + FlowCanvas
   main.tsx              # Entry point
-  index.css             # Global styles + React Flow overrides
+  index.css             # Global styles + React Flow overrides + handle hit area
 ```
 
 ### Node Types registrados em `App.tsx`
 ```ts
 const nodeTypes: NodeTypes = {
-  step, emotion, touchpoint, sticky, lane
+  step, emotion, touchpoint, sticky, lane, shape, text, arrow
 }
 ```
+
+### Componentes inline em `App.tsx`
+- `Header` — barra superior: multi-board dropdown, auto-save status, configurações, share
+- `BoardSettingsModal` — modal de nome/descrição/acesso do board
+- `ShareDropdown` — dropdown export PNG / JSON / copiar link
+- `QuickConnectMenu` — menu de contexto ao soltar uma aresta no canvas vazio
+- `ShortcutsTooltip` — painel de atalhos de teclado (`?`)
 
 ---
 
@@ -47,11 +65,16 @@ const nodeTypes: NodeTypes = {
 
 - **Sem `<form>` tags** — usar `onClick` / `onChange` diretamente
 - **Novos nodes** sempre via `setNodes(nds => [...nds, newNode])` com `id: \`${type}-${Date.now()}\``
+- **Posição de novos nodes**: usar `mousePosRef` para capturar última posição do mouse e converter via `screenToFlowPosition()` — nunca usar `window.innerWidth/2`
 - **`nodeTypes` definido fora do componente** para evitar re-criação a cada render
 - **Lane nodes**: `draggable: false`, `selectable: false`, `connectable: false`, `deletable: false`, `zIndex: -1`, `pointerEvents: none` no elemento raiz
+- **Quick Connect**: padrão `connectedSuccessRef` — setar `false` em `onConnectStart`, `true` em `onConnect`, checar em `onConnectEnd` para abrir menu
+- **Search sem afetar save**: `useMemo` computa `displayNodes` com `opacity` modificado a partir do estado `nodes` — passar ao ReactFlow em vez do estado direto
+- **Export**: funções de export vivem em `FlowCanvas`; registradas via `onRegisterExport(json, png)` callback e armazenadas em refs no App root
 - **Visual escuro obrigatório** em todos os componentes — paleta `#0e1117 / #161b27 / #1e2433 / #2a3347`
 - **Compatível com padrão Lovable** — sem ejetar do Vite, sem CSS Modules
 - **Node.js portable** em `%LOCALAPPDATA%\nodejs-portable\node-v22.14.0-win-x64` — usar esse path para rodar `npm` e `vite` se o node não estiver no PATH do shell
+- **Eventos React Flow vs DOM**: usar `as never` cast nos handlers `onPaneContextMenu`, `onConnectStart`, `onConnectEnd` para contornar conflito de tipos React vs nativo
 
 ---
 

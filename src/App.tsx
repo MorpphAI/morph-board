@@ -735,7 +735,7 @@ function FlowCanvas({
           </CanvasBtn>
 
           <CanvasBtn onClick={zoomToSelection} title="Zoom para seleção / tudo (Z)">
-            <Focus2 size={13} />
+            <Scan size={13} />
           </CanvasBtn>
 
           <CanvasBtn onClick={() => { setIsSearching(true) }} title="Buscar nodes (Ctrl+F)" active={isSearching}>

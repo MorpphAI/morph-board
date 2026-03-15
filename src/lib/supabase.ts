@@ -1,9 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Node, Edge } from '@xyflow/react'
 
-const SUPABASE_URL = 'https://zjoldhgbdumolclmszzl.supabase.co'
-const SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpqb2xkaGdiZHVtb2xjbG1zenpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI4MTQ3OTEsImV4cCI6MjA4ODM5MDc5MX0.9tZle3wWOVBl3Fpp8nuulEAk4rbXxbAHpJfpD9Dslp8'
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
