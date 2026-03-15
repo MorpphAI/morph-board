@@ -18,6 +18,17 @@ export type Board = {
 
 const STORAGE_KEY = 'morph_board_id'
 
+/** List all boards ordered by most recently updated. */
+export async function listBoards(): Promise<Board[]> {
+  const { data, error } = await supabase
+    .from('boards')
+    .select('id, name, created_at, updated_at')
+    .order('updated_at', { ascending: false })
+    .limit(20)
+  if (error) throw error
+  return (data ?? []) as Board[]
+}
+
 /** Load existing board by id, or create a fresh one with the provided seed data. */
 export async function loadOrCreateBoard(
   seedNodes: Node[],
@@ -48,6 +59,29 @@ export async function loadOrCreateBoard(
   return data as Board
 }
 
+/** Load a specific board by id. */
+export async function loadBoard(id: string): Promise<Board | null> {
+  const { data, error } = await supabase
+    .from('boards')
+    .select('*')
+    .eq('id', id)
+    .single()
+  if (error) return null
+  return data as Board
+}
+
+/** Create a new board. */
+export async function createBoard(name: string, nodes: Node[], edges: Edge[]): Promise<Board> {
+  const { data, error } = await supabase
+    .from('boards')
+    .insert({ name, nodes, edges })
+    .select()
+    .single()
+  if (error) throw error
+  localStorage.setItem(STORAGE_KEY, data.id)
+  return data as Board
+}
+
 /** Persist current nodes + edges. */
 export async function saveBoard(
   id: string,
@@ -68,4 +102,16 @@ export async function renameBoard(id: string, name: string): Promise<void> {
     .update({ name })
     .eq('id', id)
   if (error) throw error
+}
+
+/** Delete a board. */
+export async function deleteBoard(id: string): Promise<void> {
+  const { error } = await supabase
+    .from('boards')
+    .delete()
+    .eq('id', id)
+  if (error) throw error
+  if (localStorage.getItem(STORAGE_KEY) === id) {
+    localStorage.removeItem(STORAGE_KEY)
+  }
 }
