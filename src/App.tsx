@@ -91,6 +91,9 @@ function buildNodeStyle(type: string): React.CSSProperties | undefined {
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
+// Global ref so StepModal can push a history snapshot on close (undo fix)
+export const _pushSnapshotRef: { current: () => void } = { current: () => {} }
+
 // ─── Template data resolver ───────────────────────────────────────────────────
 function getTemplateData(id: TemplateId): { nodes: Node[]; edges: Edge[] } {
   if (id === 'funil')   return TEMPLATE_FUNIL
@@ -147,7 +150,14 @@ function useUndoRedo(
     setEdges(s.edges)
   }, [setNodes, setEdges])
 
-  return { undo, redo }
+  const pushNow = useCallback(() => {
+    stack.current = stack.current.slice(0, pointer.current + 1)
+    stack.current.push({ nodes: JSON.parse(JSON.stringify(nodes)), edges: JSON.parse(JSON.stringify(edges)) })
+    if (stack.current.length > MAX_HISTORY) stack.current.shift()
+    pointer.current = stack.current.length - 1
+  }, [nodes, edges])
+
+  return { undo, redo, pushNow }
 }
 
 // ─── Quick Connect Menu ───────────────────────────────────────────────────────
@@ -280,13 +290,16 @@ function FlowCanvas({
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialBoardNodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialBoardEdges)
-  const [showMinimap, setShowMinimap]   = useState(false)
-  const [aligning, setAligning]         = useState(false)
-  const [ctxMenu, setCtxMenu]           = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
-  const [quickConnect, setQuickConnect] = useState<{ x: number; y: number; sourceNode: Node } | null>(null)
-  const [exporting, setExporting]       = useState(false)
-  const [searchQuery, setSearchQuery]   = useState('')
-  const [isSearching, setIsSearching]   = useState(false)
+  const [showMinimap, setShowMinimap]             = useState(false)
+  const [aligning, setAligning]                   = useState(false)
+  const [ctxMenu, setCtxMenu]                     = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
+  const [quickConnect, setQuickConnect]           = useState<{ x: number; y: number; sourceNode: Node } | null>(null)
+  const [exporting, setExporting]                 = useState(false)
+  const [searchQuery, setSearchQuery]             = useState('')
+  const [isSearching, setIsSearching]             = useState(false)
+  const [saveError, setSaveError]                 = useState(false)
+  const [showPresentationHint, setShowPresentationHint] = useState(false)
+  const presentationHintTimerRef                  = useRef<ReturnType<typeof setTimeout>>()
 
   // Computed nodes with search dimming (doesn't touch saved state)
   const displayNodes = useMemo(() => {
@@ -310,7 +323,7 @@ function FlowCanvas({
   const flowWrapperRef         = useRef<HTMLDivElement>(null)
   const mousePosRef            = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
 
-  const { undo, redo } = useUndoRedo(nodes, edges, setNodes as never, setEdges as never, isFirstRender)
+  const { undo, redo, pushNow } = useUndoRedo(nodes, edges, setNodes as never, setEdges as never, isFirstRender)
 
   // ── Auto-save (1.5s debounce) ──────────────────────────────────────────────
   useEffect(() => {
@@ -322,13 +335,46 @@ function FlowCanvas({
       try {
         await saveBoard(boardId, nodes, edges)
         onSaveStatus('saved')
+        setSaveError(false)
         setTimeout(() => onSaveStatus('idle'), 2500)
       } catch {
         onSaveStatus('error')
+        setSaveError(true)
       }
     }, 1500)
     return () => clearTimeout(saveTimer.current)
   }, [nodes, edges])
+
+  // ── Retry save ────────────────────────────────────────────────────────────
+  const retrySave = useCallback(async () => {
+    if (boardId === 'offline') return
+    setSaveError(false)
+    onSaveStatus('saving')
+    try {
+      await saveBoard(boardId, nodes, edges)
+      onSaveStatus('saved')
+      setTimeout(() => onSaveStatus('idle'), 2500)
+    } catch {
+      onSaveStatus('error')
+      setSaveError(true)
+    }
+  }, [boardId, nodes, edges, onSaveStatus])
+
+  // ── Register pushNow globally so StepModal can push snapshots ─────────────
+  useEffect(() => { _pushSnapshotRef.current = pushNow }, [pushNow])
+
+  // ── Presentation mode hint (auto-hides after 3s) ──────────────────────────
+  useEffect(() => {
+    if (presentationMode) {
+      setShowPresentationHint(true)
+      clearTimeout(presentationHintTimerRef.current)
+      presentationHintTimerRef.current = setTimeout(() => setShowPresentationHint(false), 3000)
+    } else {
+      setShowPresentationHint(false)
+      clearTimeout(presentationHintTimerRef.current)
+    }
+    return () => clearTimeout(presentationHintTimerRef.current)
+  }, [presentationMode])
 
   // ── Lane-aware auto-align ──────────────────────────────────────────────────
   // Uses selected nodes if any are selected, otherwise all non-lane nodes.
@@ -463,11 +509,22 @@ function FlowCanvas({
 
       // Z — zoom to selection / fit all
       if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); zoomToSelection(); return }
+
+      // Single-key node shortcuts (no modifier keys)
+      if (!meta && !e.shiftKey && !e.altKey) {
+        const nodeShortcuts: Record<string, [string, string?]> = {
+          e: ['step'], t: ['touchpoint'], m: ['emotion'],
+          p: ['sticky'], l: ['lane'],
+          r: ['shape', 'rect'], c: ['shape', 'circle'],
+        }
+        const match = nodeShortcuts[e.key.toLowerCase()]
+        if (match) { e.preventDefault(); addNode(match[0], match[1]); return }
+      }
     }
 
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [nodes, setNodes, setEdges, undo, redo, handleAutoAlign, isSearching, onTogglePresentation, zoomToSelection])
+  }, [nodes, setNodes, setEdges, undo, redo, handleAutoAlign, isSearching, onTogglePresentation, zoomToSelection, addNode])
 
   // ── Connect / Reconnect ───────────────────────────────────────────────────
   const onReconnect = useCallback(
@@ -767,6 +824,88 @@ function FlowCanvas({
           onSelect={handleQuickConnectSelect}
           onClose={() => setQuickConnect(null)}
         />
+      )}
+
+      {/* Empty state — shown when canvas has no user nodes */}
+      {!presentationMode && nodes.filter((n) => n.type !== 'lane').length === 0 && (
+        <div style={{
+          position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', zIndex: 5,
+        }}>
+          <div style={{ textAlign: 'center', userSelect: 'none' }}>
+            <div style={{ width: '56px', height: '56px', borderRadius: '16px', background: 'rgba(91,110,245,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+              <svg width="24" height="24" viewBox="0 0 16 16" fill="none">
+                <rect x="1" y="1" width="6" height="6" rx="1.5" fill="#5B6EF5" />
+                <rect x="9" y="1" width="6" height="6" rx="1.5" fill="#5B6EF5" opacity="0.5" />
+                <rect x="1" y="9" width="6" height="6" rx="1.5" fill="#5B6EF5" opacity="0.5" />
+                <rect x="9" y="9" width="6" height="6" rx="1.5" fill="#5B6EF5" opacity="0.2" />
+              </svg>
+            </div>
+            <p style={{ fontSize: '16px', fontWeight: 700, color: '#475569', margin: '0 0 6px', fontFamily: "'DM Sans', sans-serif" }}>
+              Canvas vazio
+            </p>
+            <p style={{ fontSize: '13px', color: '#94a3b8', margin: '0 0 20px', fontFamily: "'DM Sans', sans-serif" }}>
+              Use o Dock abaixo ou pressione uma tecla para começar
+            </p>
+            <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              {[['E','Etapa'],['T','Canal'],['M','Emoção'],['P','Post-it'],['R','Caixa']].map(([key, label]) => (
+                <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '4px 8px', boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}>
+                  <kbd style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '3px', padding: '1px 5px', fontSize: '10px', fontWeight: 700, color: '#5B6EF5', fontFamily: 'monospace' }}>{key}</kbd>
+                  <span style={{ fontSize: '11px', color: '#64748b', fontFamily: "'DM Sans', sans-serif" }}>{label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Presentation mode hint toast */}
+      {showPresentationHint && (
+        <div style={{
+          position: 'absolute', bottom: '80px', left: '50%', transform: 'translateX(-50%)',
+          zIndex: 50, background: 'rgba(15,23,42,0.88)', backdropFilter: 'blur(8px)',
+          color: '#f1f5f9', padding: '10px 18px', borderRadius: '10px',
+          fontSize: '13px', fontWeight: 500, whiteSpace: 'nowrap',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
+          display: 'flex', alignItems: 'center', gap: '8px',
+          fontFamily: "'DM Sans', sans-serif",
+          transition: 'opacity 0.3s',
+        }}>
+          <Maximize2 size={13} />
+          Modo apresentação ativado · Pressione
+          <kbd style={{ background: 'rgba(255,255,255,0.15)', borderRadius: '4px', padding: '1px 6px', fontSize: '11px', fontWeight: 700, fontFamily: 'monospace' }}>Esc</kbd>
+          para sair
+        </div>
+      )}
+
+      {/* Save error toast */}
+      {saveError && (
+        <div style={{
+          position: 'absolute', bottom: '80px', left: '50%', transform: 'translateX(-50%)',
+          zIndex: 50, background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626',
+          padding: '10px 14px', borderRadius: '10px',
+          fontSize: '13px', fontWeight: 500, whiteSpace: 'nowrap',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+          display: 'flex', alignItems: 'center', gap: '10px',
+          fontFamily: "'DM Sans', sans-serif",
+        }}>
+          <AlertCircle size={14} />
+          Erro ao salvar
+          <button
+            onClick={retrySave}
+            style={{ background: '#dc2626', color: 'white', border: 'none', borderRadius: '6px', padding: '4px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', transition: 'background 0.15s' }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = '#b91c1c')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = '#dc2626')}
+          >
+            Tentar novamente
+          </button>
+          <button
+            onClick={() => setSaveError(false)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#dc2626', display: 'flex', padding: '2px' }}
+          >
+            <X size={13} />
+          </button>
+        </div>
       )}
     </div>
   )

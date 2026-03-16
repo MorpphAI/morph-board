@@ -71,6 +71,9 @@ const nodeTypes: NodeTypes = {
 - **Quick Connect**: padrão `connectedSuccessRef` — setar `false` em `onConnectStart`, `true` em `onConnect`, checar em `onConnectEnd` para abrir menu
 - **Search sem afetar save**: `useMemo` computa `displayNodes` com `opacity` modificado a partir do estado `nodes` — passar ao ReactFlow em vez do estado direto
 - **Export**: funções de export vivem em `FlowCanvas`; registradas via `onRegisterExport(json, png)` callback e armazenadas em refs no App root
+- **Undo para modais**: `_pushSnapshotRef` (exportado de `App.tsx`) é um ref global que dispara snapshot imediato no history stack — qualquer modal deve chamar `_pushSnapshotRef.current()` antes de fechar para garantir que suas mudanças sejam capturadas pelo undo
+- **Atalhos de tecla única** (`e`, `t`, `m`, `p`, `l`, `r`, `c`) adicionam nodes na última posição do mouse — não usar quando input/textarea está em foco (verificado com `target.tagName` check no handler)
+- **Empty state**: mostrado quando `nodes.filter(n => n.type !== 'lane').length === 0` — componente com `pointerEvents: none` para não bloquear o canvas
 - **Visual escuro obrigatório** em todos os componentes — paleta `#0e1117 / #161b27 / #1e2433 / #2a3347`
 - **Compatível com padrão Lovable** — sem ejetar do Vite, sem CSS Modules
 - **Node.js portable** em `%LOCALAPPDATA%\nodejs-portable\node-v22.14.0-win-x64` — usar esse path para rodar `npm` e `vite` se o node não estiver no PATH do shell

@@ -55,6 +55,7 @@ Aparece automaticamente quando **2 ou mais nós** estão selecionados:
 ### Modo Apresentação (F)
 - Oculta header, Dock e controles do canvas
 - Botão de saída no canto superior direito
+- Toast de confirmação exibe `Esc para sair` ao entrar no modo
 - Ideal para apresentações ao cliente
 
 ### Context Menu (botão direito)
@@ -72,6 +73,7 @@ Aparece automaticamente quando **2 ou mais nós** estão selecionados:
 
 ### Multi-boards com Supabase
 - **Auto-save** com debounce de 1,5s — status visível no header ("Salvando…" / "Salvo")
+- **Erro de save** exibe toast persistente com botão "Tentar novamente"
 - **Múltiplos boards** — criar, renomear, trocar e deletar via dropdown no header
 - **Templates** prontos ao criar um novo board:
   - Onboarding Contábil
@@ -81,16 +83,37 @@ Aparece automaticamente quando **2 ou mais nós** estão selecionados:
 
 ## Atalhos de Teclado
 
+### Edição
 | Tecla | Ação |
 |---|---|
-| `Ctrl+Z` | Desfazer |
-| `Ctrl+Shift+Z` | Refazer |
-| `Ctrl+F` | Buscar no canvas |
-| `F` | Modo Apresentação |
-| `Z` | Zoom para seleção / fit all |
+| `Ctrl+Z` | Desfazer (inclui mudanças do modal de etapa) |
+| `Ctrl+Shift+Z` / `Ctrl+Y` | Refazer |
+| `Ctrl+A` | Selecionar tudo |
+| `Ctrl+C` | Copiar seleção |
+| `Ctrl+X` | Recortar seleção |
+| `Ctrl+V` | Colar |
+| `Ctrl+D` | Duplicar seleção |
+| `Ctrl+Shift+A` | Auto-organizar nodes |
 | `Delete` / `Backspace` | Deletar seleção |
+
+### Navegação
+| Tecla | Ação |
+|---|---|
+| `Ctrl+F` | Buscar no canvas |
+| `F` | Modo Apresentação (pressione `Esc` para sair) |
+| `Z` | Zoom para seleção / fit all |
 | `Escape` | Fechar busca / menus |
-| `?` | Painel de atalhos |
+
+### Adicionar nodes (tecla única)
+| Tecla | Node |
+|---|---|
+| `E` | Etapa |
+| `T` | Canal (Touchpoint) |
+| `M` | Emoção |
+| `P` | Post-it |
+| `L` | Faixa (Lane) |
+| `R` | Retângulo |
+| `C` | Círculo |
 
 ## Stack
 

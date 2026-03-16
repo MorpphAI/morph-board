@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useReactFlow } from '@xyflow/react'
 import { marked } from 'marked'
+import { _pushSnapshotRef } from '../App'
 import {
   X, Paperclip, Plus, Trash2, Eye, Pen,
   CheckSquare, Square, MessageSquare, Send,
@@ -74,11 +75,16 @@ export function StepModal({ nodeId, data, onClose }: StepModalProps) {
   useEffect(() => { sync({ comments }) },     [comments])
   useEffect(() => { sync({ status }) },       [status])
 
+  const handleClose = useCallback(() => {
+    _pushSnapshotRef.current()
+    onClose()
+  }, [onClose])
+
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') handleClose() }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [onClose])
+  }, [handleClose])
 
   useEffect(() => {
     if (descMode === 'edit') setTimeout(() => textareaRef.current?.focus(), 50)
@@ -148,7 +154,7 @@ export function StepModal({ nodeId, data, onClose }: StepModalProps) {
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: '24px',
       }}
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -203,7 +209,7 @@ export function StepModal({ nodeId, data, onClose }: StepModalProps) {
             </div>
 
             <button
-              onClick={onClose}
+              onClick={handleClose}
               aria-label="Fechar"
               style={{
                 width: '32px', height: '32px', flexShrink: 0,
