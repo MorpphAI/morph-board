@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useReactFlow } from '@xyflow/react'
 import { marked } from 'marked'
-import { _pushSnapshotRef } from '../App'
+import { _pushSnapshotRef } from '../lib/globalRefs'
 import {
   X, Paperclip, Plus, Trash2, Eye, Pen,
   CheckSquare, Square, MessageSquare, Send,

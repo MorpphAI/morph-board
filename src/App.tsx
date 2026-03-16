@@ -50,6 +50,8 @@ import {
 } from './lib/supabase'
 import { TEMPLATES, TEMPLATE_BLANK, TEMPLATE_FUNIL, TEMPLATE_SUPORTE, type TemplateId } from './lib/templates'
 import { getIcon } from './lib/icons'
+import { SaveStatus, buildNodeData, buildNodeStyle } from './lib/types'
+import { _pushSnapshotRef } from './lib/globalRefs'
 
 // ─── Node / Edge types ────────────────────────────────────────────────────────
 const nodeTypes: NodeTypes = {
@@ -64,35 +66,6 @@ const defaultEdgeOptions = {
   markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: '#94a3b8' },
   data: { edgeType: 'smoothstep', lineStyle: 'solid', color: '#94a3b8', strokeWidth: 1.5 },
 }
-
-// ─── Default node data / style per type ──────────────────────────────────────
-function buildNodeData(type: string, variant?: string): Record<string, unknown> {
-  switch (type) {
-    case 'step':       return { title: 'Nova Etapa', description: 'Descrição da etapa', icon: 'Flag' }
-    case 'emotion':    return { iconName: 'Meh', label: 'Neutro', value: 3 }
-    case 'touchpoint': return { label: 'Canal', iconName: 'Smartphone', color: '#5B6EF5' }
-    case 'sticky':     return { text: 'Duplo clique para editar...', color: '#fef08a' }
-    case 'shape':      return { variant: variant ?? 'rect', color: '#5B6EF5', label: '' }
-    case 'text':       return { text: 'Duplo clique para editar', color: '#0f172a', fontSize: 14 }
-    case 'arrow':      return { color: '#5B6EF5', direction: 'right' }
-    case 'lane':       return { label: 'Nova Faixa', color: '#5B6EF5', interactive: true }
-    default:           return {}
-  }
-}
-
-function buildNodeStyle(type: string): React.CSSProperties | undefined {
-  if (type === 'shape')  return { width: 120, height: 80 }
-  if (type === 'text')   return { width: 180, height: 60 }
-  if (type === 'arrow')  return { width: 140, height: 36 }
-  if (type === 'sticky') return { width: 155, height: 155 }
-  if (type === 'lane')   return { width: 1200, height: 160 }
-  return undefined
-}
-
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
-
-// Global ref so StepModal can push a history snapshot on close (undo fix)
-export const _pushSnapshotRef: { current: () => void } = { current: () => {} }
 
 // ─── Template data resolver ───────────────────────────────────────────────────
 function getTemplateData(id: TemplateId): { nodes: Node[]; edges: Edge[] } {
